@@ -196,10 +196,14 @@ export default function Page() {
   return (
     <>
       <main className="wall" ref={wall} data-open={open} data-status={found?.status}>
+        <p className="brand"><b>{t.title}</b> <span>{t.place}</span></p>
         <header className="top">
           <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
           <button type="button" lang="es" aria-pressed={lang === "es"} onClick={() => setLang("es")}>Español</button>
-          <button type="button" className="snd" aria-pressed={sound} onClick={toggleSound}>{sound ? t.soundOn : t.soundOff}</button>
+          <button type="button" className="snd" aria-label={t.sound} aria-pressed={sound} onClick={toggleSound}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path className="cone" d="M3 9h4l6-5v16l-6-5H3z" />{sound ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13" /> : <path d="M16 9l6 6M22 9l-6 6" />}</svg>
+            <span>{sound ? t.soundOn : t.soundOff}</span>
+          </button>
         </header>
 
         <div className="stage">
@@ -207,6 +211,7 @@ export default function Page() {
           {flagUp && real
             ? <a className="flag up" href={`/api/form?a=${found!.account}&lived=yes&lang=${lang}`} aria-label={flagLabel}>{flagBody}</a>
             : <div className={flagUp ? "flag up" : "flag"} role="img" aria-label={flagLabel}>{flagBody}</div>}
+          {!flagUp && <p className="flagnote" aria-hidden="true">{t.flagDown}</p>}
 
           <div className="frame">
             <div className="inside" id="file" ref={file} tabIndex={-1} inert={!open} aria-live="polite">
@@ -270,11 +275,16 @@ export default function Page() {
             <div className={idle && !q ? "door idle" : "door"} ref={door}>
               <form id="lookup" className="face" inert={open} onSubmit={(e) => { e.preventDefault(); if (!open) pull(0); }}>
                 <h1>{t.headline.split(/(?<=\.) /).map((line) => <span key={line}>{line} </span>)}</h1>
-                <input id="address" ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.sampleNum} maxLength={120} aria-label={t.inputLabel} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />
+                <p className="sub">{t.sub}</p>
+                <label htmlFor="address">{t.inputLabel}</label>
+                <input id="address" ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.sampleNum} maxLength={120} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />
                 <p className="tag">{t.tagShort}</p>
                 <span className="pullrow">
                   <button type="button" className="knob" aria-label={t.pullLabel} onPointerDown={knobDown} onPointerMove={knobMove} onPointerUp={knobUp} onPointerCancel={knobUp} onClick={(e) => { if (e.detail === 0 && !open) pull(0); }} />
-                  <span aria-hidden="true">{t.pull}</span>
+                  <span className="gowrap">
+                    <button type="submit" className="go">{t.pull}</button>
+                    <small>{t.pullHint}</small>
+                  </span>
                 </span>
               </form>
               <span className="face rear" aria-hidden="true" />
@@ -282,7 +292,7 @@ export default function Page() {
           </div>
 
           <aside className="plate" id="count">
-            {by ? <p>{t.plateOurs} <a href="#how" onClick={openHow}>{t.plateHomes(num(by["2025"]))}</a> {t.plateTheirs} <Out href={NBC}>{t.plateEst}</Out></p> : data && !data.connected ? <p>{t.noData}</p> : null}
+            {by ? <p>{t.platePre} <a href="#how" onClick={openHow}>{t.plateHomes(num(by["2025"]))}</a> {t.plateOurs} {t.plateTheirs} <Out href={NBC}>{t.plateEst}</Out> {t.plateMay}</p> : data && !data.connected ? <p>{t.noData}</p> : null}
             {openYear && <p>{t.closes(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.late.url}>{SOURCES.late.label}</Out></p>}
           </aside>
 
@@ -310,6 +320,7 @@ export default function Page() {
             )}
           </div>
         </div>
+        <a className="curb" href="#how" onClick={openHow}>{t.curb} <span aria-hidden="true">↓</span></a>
       </main>
 
       <section className="below">
