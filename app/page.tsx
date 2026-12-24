@@ -142,7 +142,7 @@ export default function Page() {
   };
   const pull = (from = 0) => {
     const text = q.trim();
-    if (text) run(text); else setAsked(false);
+    if (text) { setPicked(null); run(text); } else setAsked(false);
     swing(from);
   };
   const again = () => { shut(90); later(380, () => input.current?.focus({ preventScroll: true })); };
@@ -220,7 +220,7 @@ export default function Page() {
                 <button type="button" className="again" onClick={again}>{t.another}</button>
                 {busy && !found && <p className="wallnote" role="status">{t.looking}</p>}
                 {!busy && asked && data?.connected && results.length === 0 && <p className="wallnote" role="status">{t.none}</p>}
-                {results.length > 1 && !found && (
+                {!busy && results.length > 1 && !found && (
                   <div className="pick">
                     <p>{results.length} {t.pick}</p>
                     <ul>{results.map((r) => <li key={r.account}><button type="button" onClick={() => { setPicked(r.account); fresh(); }}>{r.address}</button></li>)}</ul>
@@ -267,7 +267,7 @@ export default function Page() {
                 : <p className="reply held"><small>{t.replyTo}</small>{t.exForm}</p>)}
             </div>
 
-            <div className={idle ? "door idle" : "door"} ref={door}>
+            <div className={idle && !q ? "door idle" : "door"} ref={door}>
               <form id="lookup" className="face" inert={open} onSubmit={(e) => { e.preventDefault(); if (!open) pull(0); }}>
                 <h1>{t.headline.split(/(?<=\.) /).map((line) => <span key={line}>{line} </span>)}</h1>
                 <input id="address" ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.sampleNum} maxLength={120} aria-label={t.inputLabel} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />
@@ -318,7 +318,7 @@ export default function Page() {
             <h2>{t.before}</h2>
             <p>{t.idAsk}</p>
             <p>{t.formNote}</p>
-            <p>{t.filedOn(longDate(day, lang))} {t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
+            <p>{t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
             <details>
               <summary>{t.moreValue}</summary>
               {flagged.map((y) => (

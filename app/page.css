@@ -57,6 +57,7 @@ h1 span { display: block; text-wrap: balance; }
 
 /* Alive before anyone touches it: every 4 seconds the door tips open and claps back. */
 .door.idle { animation: rattle 4s linear infinite; }
+.door.idle:focus-within { animation: none; }
 @keyframes rattle {
   0%, 86% { transform: rotateX(0deg); animation-timing-function: ease-out; }
   90%, 93% { transform: rotateX(-10deg); animation-timing-function: ease-in; }
@@ -137,7 +138,7 @@ a.flag:focus-visible { outline: 0; }
 a.flag:focus-visible .arm { outline: 2px solid var(--cream); outline-offset: 2px; }
 
 /* The cast plate in the brick. */
-.plate { position: relative; z-index: 1; margin: 14px 0 12px; padding: 8px 12px; background: var(--ink); font-size: 14.5px; line-height: 1.6; }
+.plate { position: relative; z-index: 1; margin: 14px 0 12px; padding: 8px 12px; background: var(--ink); font-size: 14.5px; line-height: 1.5; }
 .plate a { display: inline-block; padding: 10px 0; margin: -10px 0; }
 
 /* The sill: the fallen door. The January 1 question, then the day ruler. */
@@ -166,7 +167,8 @@ a.flag:focus-visible .arm { outline: 2px solid var(--cream); outline-offset: 2px
 .below > p, .notes p { margin: 0 0 10px; }
 .notes { margin-bottom: 18px; }
 .notes h2 { margin-bottom: 8px; font: 400 20px/1.1 var(--show); }
-.below a { display: inline-block; padding: 11px 0; margin: -5px 0; }
+.below a { display: inline-block; padding: 11px 0; margin: -11px 0; }
+.state a { margin: 0; padding-bottom: 4px; }
 details { border-top: 1px solid rgb(243 231 207 / 0.45); }
 details summary { padding: 13px 0; font-weight: 700; cursor: pointer; }
 details p, details li { margin: 0 0 10px; }
