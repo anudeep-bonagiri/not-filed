@@ -67,7 +67,7 @@ export const TEXT = {
     countRule: "A home is in our count when the owner is a person, the tax bill is mailed to the home and no homestead exemption is on that year's roll.",
     countNote: "The count uses the roll alone. It cannot see who lives in a home. That is one reason our 2026 count is higher than the estimate.",
     countHomes: "homes read from the roll",
-    estimateSrc: "The estimate is from the Child Poverty Action Lab, reported by NBC DFW on September 5, 2026.",
+    estimateSrc: "The estimate of nearly 57,000 is from the Child Poverty Action Lab, reported by NBC DFW on September 5, 2026.",
     notConnected: "This page reads that extract from a file on this computer.",
     noData: "This public page holds no homes, because the roll names real owners. It shows the county totals and one made-up home. Real lookups run offline, from the county's public files.",
     none: "No home found at that address in the 2026 roll. Type the street number and street name.",
