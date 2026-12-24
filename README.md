@@ -4,14 +4,16 @@ For Dallas County homeowners: see if a homestead exemption is on the county's ro
 
 Live: https://anudeepb.tech/hackathon/fintech
 
-![The made-up home after answering yes: three tax years, the last day for each, the flag up with the days left](docs/answered.png)
+![Open the mailbox, answer yes, and the page shows $4,180 in school tax still open to claim and 39 days left](docs/media/claim.gif)
+
+![Drag the date forward and the money falls as each year closes](docs/media/closing.gif)
 
 ## What the public link does
 
 The public link holds no homes. The appraisal roll names real owners, so no home record is in this repo, on the site or in a database. The link has two things:
 
 - County totals from my own run of the rules over the roll. They are in `lib/county.json`.
-- One made-up home, 100 Sample St. It goes through the same rules, dates and form code as a real lookup, so you can see every step and download its filled Form 50-114.
+- One made-up home, 100 Sample St. It goes through the same rules, dates and form code as a real lookup, so you can see every step, watch the school tax still open to claim fall as each year closes, and download its filled Form 50-114.
 
 There is no address box on the public link, because it could not look anything up. The page links the county's own search instead.
 
@@ -20,7 +22,7 @@ There is no address box on the public link, because it could not look anything u
 - `npm run load` reads the 2024, 2025 and 2026 certified data files from the Dallas Central Appraisal District and keeps one line per home.
 - `npm run count` applies the rules to every home and writes the county totals.
 - `npm run dev` serves the page with real lookups. Type an address. Each year gets a verdict. A home is flagged only when the owner is a person and the tax bill is mailed to the home. After you answer "I lived here on January 1" it shows the last day to claim each year, the school tax on the value the exemption would have removed, and a filled state Form 50-114.
-- `npm test` runs 33 tests on made-up homes. They need no roll files.
+- `npm test` runs 34 tests on made-up homes. They need no roll files.
 - `npm run spike -- <account number>` prints one account across the three years, the form's field names and the statute sentence.
 
 ## Where the method is
@@ -38,7 +40,7 @@ Of the homes on the 2026 roll with the same owner in 2025, 56,584 had no homeste
 ## Limits
 
 - This is a student project for learning. It is not the appraisal district and not tax advice.
-- The dollar figure is school tax only. City, county and other taxes are not counted.
+- The dollar figure is school tax only. City, county and other taxes are not counted. If a late claim is approved, the collector takes the tax off the bill, or refunds it if the bill was paid (Tax Code 11.431(b)).
 - The roll cannot show who lives in a home, so the page asks and says "may be missing".
 - The Spanish page text has not been checked by a fluent speaker. The filled form is the English one.
 
