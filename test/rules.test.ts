@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { isPerson, mailedToHome, yearVerdict, card, addrKey, type Home } from "../lib/rules";
 import { lastDayToClaim, daysLeft, schoolValueFloor, dollarFloor } from "../lib/law";
+import { SAMPLE_HOME } from "../lib/sample";
 
 const row = (o: Partial<NonNullable<Home["y"][string]>> = {}) => ({ hs: false, ox: false, o: "DOE JANE", biz: "", m: ["", "410 TEST ST", "", ""], mz: "75137", v: 200000, ...o });
 const home = (o: Partial<Home> = {}): Home => ({
@@ -74,4 +75,14 @@ describe("dates and amounts", () => {
     expect(schoolValueFloor(2026, 90000)).toBe(90000);
   });
   it("gives no dollar figure when the rate is not loaded", () => { expect(dollarFloor(2026, 250000, "NO SUCH ISD")).toBeNull(); });
+});
+
+describe("the made-up home on the public page", () => {
+  it("adds up to the total the page shows, and the total drops when 2024 closes", () => {
+    const due = [2024, 2025, 2026].map((y) => dollarFloor(y, SAMPLE_HOME.y[String(y)]!.v, SAMPLE_HOME.isd)!);
+    expect(due).toEqual([1106, 1548, 1526]);
+    expect(due[0] + due[1] + due[2]).toBe(4180);
+    expect(daysLeft(2024, new Date(Date.UTC(2027, 1, 1)))).toBe(0);
+    expect(daysLeft(2024, new Date(Date.UTC(2027, 1, 2)))).toBe(-1);
+  });
 });

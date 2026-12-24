@@ -113,6 +113,8 @@ h1 span { display: block; text-wrap: balance; }
 .acct { font-size: 13.5px; }
 .acct a, .acct .link { display: inline-block; padding: 10px 0; }
 .verdict { margin-top: 4px; font: 700 17px/1.25 var(--text); text-wrap: balance; }
+.claim { margin-top: 14px; }
+.claim b { display: block; margin-bottom: 4px; font: 400 min(var(--W) / 8, 50px) / 1 var(--show); }
 .verdict.painted { margin-top: 12px; font: 400 21px/1.15 var(--show); }
 .plain-years { list-style: none; margin: 16px 0 0; padding: 0; font-size: 14px; }
 .plain-years li { margin-top: 4px; }
@@ -122,7 +124,7 @@ h1 span { display: block; text-wrap: balance; }
 .pick button { width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: none; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .link { appearance: none; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-/* One window envelope per tax year. Scale and height on the floor come from days left, nothing else. */
+/* One window envelope per tax year. Scale and height on the floor come from days left, nothing else: fewer days, nearer. */
 .mail { list-style: none; position: absolute; inset: 0; margin: 0; padding: 0; pointer-events: none; }
 .env {
   --ew: min(var(--W) * 0.95, var(--H) * 0.63); /* narrower in a short box, so the far year still shows its face */
@@ -136,7 +138,7 @@ h1 span { display: block; text-wrap: balance; }
 .mail.coming .env { transition-delay: calc(var(--i) * 140ms); }
 .mail.held .env { transition-duration: 70ms; }
 .env.front { --lift: calc(var(--H) * -0.125); }
-.env.gone { --lift: calc(var(--H) * 0.06); --tilt: -7deg; opacity: 0.6; }
+.env.gone { --lift: calc(var(--H) * 0.045); --tilt: -7deg; opacity: 0.6; }
 .env button { appearance: none; display: grid; grid-template: "yr box" auto "win win" 1fr "due due" auto / 1fr auto; gap: 0.2em 0.5em; width: 100%; height: 100%; padding: 0.5em 0.7em 0.55em; border: 0; border-radius: 0; background: var(--cream); color: var(--ink); text-align: left; cursor: pointer; }
 .env button:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
 .yr { grid-area: yr; position: relative; justify-self: start; font: 400 2.75em/0.95 var(--show); }
@@ -155,15 +157,17 @@ a.reply { text-decoration: underline; text-underline-offset: 3px; cursor: pointe
 a.reply:focus-visible, .act:focus-visible { outline-color: var(--cream); }
 @keyframes rise { from { transform: translateY(130px); } }
 
-/* The flag: a steel bar on one pivot in a mortar joint. Down it lies along the joint. Up it carries the days left. */
+/* The mailbox flag: an arm on a pivot fixed to the box, with a letter on it. Down it lies level. Up it carries the days left.
+   On a phone the wall ends at the box, so the pivot stands on a post from the box's shoulder and the arm lies back over the arch. */
 .post { position: absolute; z-index: 9; left: calc(100% - 10px); top: calc(var(--top) - 22px); width: 0; height: 0; }
+.post::before { content: ""; position: absolute; left: -5px; top: 0; width: 10px; height: calc(var(--arch) * 0.68 + 26px); background: var(--ink); }
 .flag { position: absolute; }
 /* The bracket, with a screw above and below the pivot. */
 .flag::before { content: ""; position: absolute; left: -7px; top: -19px; width: 14px; height: 38px; background: radial-gradient(circle at 50% 5px, var(--cream) 0 1.6px, transparent 2px), radial-gradient(circle at 50% 33px, var(--cream) 0 1.6px, transparent 2px), var(--ink); }
 .arm::after { content: ""; position: absolute; right: 4.5px; top: 4.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
-.arm { position: absolute; right: -8px; top: -8px; width: 84px; height: 16px; background: var(--send); transform-origin: calc(100% - 8px) 50%; transition: transform 240ms ease-in; }
-.head { position: absolute; left: 0; top: 0; width: 42px; height: 54px; display: grid; place-items: center; background: var(--send); transform: scaleY(0.6); transform-origin: 50% 0; transition: transform 200ms ease-out; }
-.flag.up .head { transform: none; }
+.arm { position: absolute; right: -8px; top: -8px; width: 88px; height: 16px; background: var(--send); transform-origin: calc(100% - 8px) 50%; transition: transform 240ms ease-in; }
+.head { position: absolute; left: 0; top: 0; width: 44px; height: 46px; display: grid; place-items: center; background: var(--send); }
+.letter { width: 28px; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
 .flag.up .arm { transform: rotate(90deg); animation: raise 420ms; }
 @keyframes raise { 0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); } 71% { transform: rotate(102deg); animation-timing-function: ease-in-out; } 100% { transform: rotate(90deg); } }
 .fcount { display: grid; justify-items: center; transform: rotate(-90deg); color: var(--ink); line-height: 1; }
@@ -206,6 +210,9 @@ details p, details li { margin: 0 0 10px; }
 .below > details:last-child { border-bottom: 1px solid rgb(243 231 207 / 0.45); }
 .links { list-style: none; padding: 0; margin: 0 0 8px; }
 .links a { display: block; }
+.links.row { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.sums { list-style: none; margin: 0 0 14px; padding: 0; font-variant-numeric: tabular-nums; }
+.sums li { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; margin: 0; padding: 9px 0; border-top: 1px solid rgb(243 231 207 / 0.25); }
 .state { font-size: 13.5px; }
 
 @media (max-width: 380px) {
@@ -224,14 +231,18 @@ details p, details li { margin: 0 0 10px; }
   .pull { min-height: 56px; margin-top: 8px; font-size: 18px; }
   :lang(es) .pull { font-size: 15.5px; }
   .sample { font-size: 13.5px; }
+  .addr { font-size: 17.5px; }
+  .claim { margin-top: 8px; font-size: 16px; }
 }
 @media (max-width: 340px) { .brand span { display: none; } }
 @media (min-width: 381px) and (max-width: 999px) {
   #lookup { padding-top: calc(var(--arch) * 0.68); } /* keeps the first line clear of the arch */
 }
-@media (min-width: 640px) and (max-width: 999px) { /* brick beside the door: the flag hangs there, clear of the language buttons */
+@media (min-width: 640px) { /* brick beside the door: the pivot sits on the side of the box and the whole flag is turned to face away from it */
   .cap { padding-right: 14px; }
-  .post { left: calc(100% + 76px); top: calc(var(--top) + 110px); }
+  .post { left: calc(100% + 5px); top: calc(var(--top) + var(--H) * 0.42); transform: scaleX(-1); }
+  .post::before { display: none; }
+  .fcount { transform: rotate(-90deg) scaleX(-1); }
 }
 @media (min-width: 1000px) {
   .wall, :lang(es) .wall { --head: calc(var(--W) / 16); }
@@ -248,8 +259,7 @@ details p, details li { margin: 0 0 10px; }
   .brand b { font-size: 22px; }
   .brand span { font-size: 15px; }
   .snd svg { display: block; }
-  /* Same flag as the phone, same way round: bracket on the right, bar lying toward the door. */
-  .post { left: calc(100% + min(224px, (100vw - var(--W)) / 2 - 24px)); top: calc(var(--top) + var(--H) * 0.44); transform: scale(1.9); }
+  .post { left: calc(100% + 9px); top: calc(var(--top) + var(--H) * 0.5); transform: scale(-1.8, 1.8); }
   .sub { font-size: 16px; }
   #lookup { padding-left: 34px; padding-right: 34px; }
   #lookup label { font-size: 16px; }
@@ -276,7 +286,7 @@ details p, details li { margin: 0 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .door.idle, .reply, .flag.up .arm { animation: none; }
-  .env, .arm, .head, .sill, .pull, .act, .quiet { transition: none; }
+  .env, .arm, .sill, .pull, .act, .quiet { transition: none; }
 }
 .own { margin: 0; text-align: center; }
 .own a { display: inline-block; padding: 12px 0; }

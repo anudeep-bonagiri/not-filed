@@ -1,5 +1,5 @@
 "use client";
-// One scene: the brick mailbox column at the curb. Pull the door, the box opens, one envelope per tax year sits as deep as it has days left to claim.
+// One scene: the brick mailbox column at the curb. Pull the door, the box opens, one envelope per tax year. The year that closes first stands nearest, and each one comes closer as its last day does.
 import { useEffect, useRef, useState } from "react";
 import { TEXT } from "@/lib/text";
 import { SOURCES, daysLeft } from "@/lib/law";
@@ -35,7 +35,8 @@ function FormLink({ account, lang, secret, children, ...rest }: FormProps) {
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rot = (a: number) => `rotateX(${-a}deg)`;
 const FALL = 35;      // degrees: past this the door drops on its own weight
-const SIDE = [-0.13, 0.11, 0]; // each year stands a little to one side so the far ones show
+const SIDE = [0, -0.11, 0.13]; // each year stands a little to one side so the far ones show
+const SHUT_SIDE = [-0.2, 0, 0.2]; // a closed year goes to the back wall, in order
 
 // The homestead box, drawn as the square checkbox on Form 50-114.
 function Box({ kind }: { kind: "blank" | "marked" | "missing" }) {
@@ -47,7 +48,7 @@ function Box({ kind }: { kind: "blank" | "marked" | "missing" }) {
   );
 }
 
-export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
+export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: number }) {
   const [lang, setLang] = useState<Lang>("en");
   const [q, setQ] = useState("");
   const [data, setData] = useState<Data | null>(null);
@@ -106,6 +107,10 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
   const openYears = flagged.filter((y) => left(y.year) >= 0).map((y) => y.year);
   const shutYears = flagged.filter((y) => left(y.year) < 0).map((y) => y.year);
   const flagUp = open && stamped && openYears.length > 0;
+  // School tax for the years still open on the chosen day. It falls as each year closes. No dollars while a real home is being recorded.
+  const shy = hide && !sample;
+  const priced = stamped && !shy && flagged.every((y) => y.dollars != null);
+  const claim = flagged.reduce((sum, y) => sum + (left(y.year) >= 0 ? y.dollars ?? 0 : 0), 0);
   const emptyBox = !!found && found.status === "grey" && years[years.length - 1]?.verdict === "mailed_elsewhere";
   const formText = sample ? t.exFormGet : t.form;
   const openYear = YEARS.find((y) => lastNum(y) >= today);
@@ -233,7 +238,9 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
   const oldest = openYears[0];
   const flagBody = (
     <span className="arm">
-      <span className="head">{flagUp && <span className="fcount"><b>{left(oldest)}</b><i>{t.flagDays}</i></span>}</span>
+      <span className="head">{flagUp
+        ? <span className="fcount"><b>{left(oldest)}</b><i>{t.flagDays}</i></span>
+        : <svg className="letter" viewBox="0 0 28 20" aria-hidden="true"><path d="M1.5 1.5h25v17h-25zL14 11.5 26.5 1.5" /></svg>}</span>
     </span>
   );
   const flagLabel = flagUp ? t.flagUp(left(oldest), oldest) + ". " + formText : t.flagDown;
@@ -259,10 +266,10 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
         </div>
 
         <div className="stage">
-          {/* The flag: one steel bar on one pivot, screwed into a mortar joint. Up only when something has to go out. */}
+          {/* The mailbox flag, fixed to the side of the box, with a letter on it. Up only when something has to go out. */}
           <div className="post" ref={flag}>
             {flagUp && found
-              ? <FormLink className="flag up" account={found.account} lang={lang} secret={hide && !sample} aria-label={flagLabel}>{flagBody}</FormLink>
+              ? <FormLink className="flag up" account={found.account} lang={lang} secret={shy} aria-label={flagLabel}>{flagBody}</FormLink>
               : <div className="flag" role="img" aria-label={flagLabel}>{flagBody}</div>}
           </div>
 
@@ -287,10 +294,10 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
                 {found && (
                   <>
                     {sample && <p className="tag">{t.exTag}</p>}
-                    <p className="addr">{hide && !sample ? t.hidden : found.address}</p>
+                    <p className="addr">{shy ? t.hidden : found.address}</p>
                     {!sample && !hide && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${found.account}`}>{t.record}: {t.account.toLowerCase()} {found.account}</Out></p>}
                     {results.length > 1 && <p className="acct"><button type="button" className="link" onClick={() => { setPicked(null); fresh(); }}>{t.change} ({results.length})</button></p>}
-                    {emptyBox ? <h2 className="verdict painted">{t.mailedAway}</h2> : <h2 className="verdict">{t[found.status]}</h2>}
+                    {emptyBox ? <h2 className="verdict painted">{t.mailedAway}</h2> : priced ? <h2 className="verdict claim"><b>{money(claim)}</b> {t.claim}</h2> : <h2 className="verdict">{t[found.status]}</h2>}
                     {emptyBox && <ul className="plain-years">{years.map((y) => <li key={y.year}><b>{y.year}</b> {t.v[y.verdict]}</li>)}</ul>}
                   </>
                 )}
@@ -302,12 +309,12 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
                     const mine = y.verdict === "not_on_record";
                     const n = left(y.year);
                     const gone = mine && stamped && n < 0;
-                    const isFront = front === y.year;
-                    const depth = 0.45 + 0.55 * Math.min(1, Math.max(0, n / span));
-                    const s = isFront ? 1 : gone ? 0.3 : 0.82 * depth;
+                    const isFront = front === y.year && !gone;
+                    const near = 1 - 0.55 * Math.min(1, Math.max(0, n / span));
+                    const s = isFront ? 1 : gone ? 0.3 : 0.82 * near;
                     const z = isFront ? 50 : Math.round(s * 40);
                     return (
-                      <li key={y.year} className={"env" + (gone ? " gone" : "") + (isFront ? " front" : "") + (mine ? " mine" : "")} style={{ "--s": s, "--dx": isFront ? 0 : SIDE[i] ?? 0, "--i": years.length - 1 - i, zIndex: z } as React.CSSProperties}>
+                      <li key={y.year} className={"env" + (gone ? " gone" : "") + (isFront ? " front" : "") + (mine ? " mine" : "")} style={{ "--s": s, "--dx": isFront ? 0 : (gone ? SHUT_SIDE : SIDE)[i] ?? 0, "--i": i, zIndex: z } as React.CSSProperties}>
                         <button type="button" aria-pressed={isFront} aria-label={`${y.year}. ${t.v[y.verdict]}${mine && stamped ? `. ${t.lastDay}: ${longDate(lastNum(y.year), lang)}. ${n < 0 ? t.closed : `${n} ${t.days}`}` : ""}`} onClick={() => setFront(isFront ? null : y.year)}>
                           <span className="yr">{y.year}</span>
                           <Box kind={y.verdict === "on_record" ? "marked" : mine ? "missing" : "blank"} />
@@ -320,13 +327,13 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
                 </ul>
               )}
 
-              {found && stamped && <FormLink className="reply" account={found.account} lang={lang} secret={hide && !sample}><small>{t.replyTo}</small>{formText}</FormLink>}
+              {found && stamped && openYears.length > 0 && <FormLink className="reply" account={found.account} lang={lang} secret={shy}><small>{t.replyTo}</small>{formText}</FormLink>}
             </div>
 
             <div className={idle && !q ? "door idle" : "door"} ref={door}>
               <form id="lookup" className="face" inert={open} onSubmit={(e) => { e.preventDefault(); if (!open) pull(0); }}>
                 <h1>{t.headline.split(/(?<=\.) /).map((line) => <span key={line}>{line} </span>)}</h1>
-                <p className="sub">{t.sub}</p>
+                <p className="sub">{t.sub(num(missing))}</p>
                 {roll && <label htmlFor="address">{t.inputLabel}</label>}
                 {roll && <input id="address" ref={input} value={q} onChange={(e) => { setQ(e.target.value); setNeed(false); }} placeholder={t.placeholder} aria-describedby="trust" maxLength={120} style={hide ? ({ WebkitTextSecurity: "disc" } as React.CSSProperties) : undefined} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />}
                 <p className="tag" id="trust">{need ? <b role="alert">{t.needAddr}</b> : `${t.trust} ${roll ? t.trustOn : t.trustOff}`}</p>
@@ -376,17 +383,19 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
             <p>{t.idAsk}</p>
             <p>{t.formNote}</p>
             <p>{t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
-            <details open>
+            {!shy && <details open>
               <summary>{t.moreValue}</summary>
-              {sample && <p>{t.exValue}</p>}
-              {flagged.map((y) => (
-                <p key={y.year}>
-                  <b>{y.year}</b>:{" "}
-                  {y.schoolValue != null && <>{money(y.schoolValue)} {t.value} (<Out href={SOURCES.school.url}>{SOURCES.school.label}</Out>, <Out href={SOURCES.roll.url}>{SOURCES.roll.label}</Out>). </>}
-                  {y.dollars != null && y.rate != null ? <>{t.schoolTax(y.year, String(y.rate), money(y.dollars))} (<Out href={SOURCES.rates.url}>{SOURCES.rates.label}</Out>)</> : t.noRate}
-                </p>
-              ))}
-            </details>
+              <p>{sample && t.exValue} {t.value}</p>
+              <ul className="sums">
+                {flagged.map((y) => (
+                  <li key={y.year}><b>{y.year}</b>{" "}
+                    {y.schoolValue != null && y.dollars != null && y.rate != null ? <><span>{money(y.schoolValue)} {t.rate(String(y.rate))}</span> <b>{money(y.dollars)}</b></> : <span>{t.noRate}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p>{t.schoolOnly} {t.refund}</p>
+              <p className="links row">{[SOURCES.late, SOURCES.school, SOURCES.rates, SOURCES.roll].map((s) => <Out key={s.label} href={s.url}>{s.label}</Out>)}</p>
+            </details>}
           </div>
         )}
         {open && found?.estate && <p className="notes">{t.estate} <Out href="https://www.dallascad.org/Forms/Exemptions.pdf">dallascad.org</Out></p>}
