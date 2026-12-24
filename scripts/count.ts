@@ -21,7 +21,7 @@ for await (const line of rl) {
   for (const y of c.flaggedYears) flagged[String(y)]++;
   if (c.flaggedYears.length) anyYear++;
   if (c.flaggedYears.includes(2026)) byZip[h.z] = (byZip[h.z] ?? 0) + 1;
-  idx.write(`${situsLine(h)}\t${h.u}\t${h.z}\t${offset}\t${len}\n`);
+  idx.write(`${h.a}\t${situsLine(h)}\t${h.u}\t${h.z}\t${offset}\t${len}\n`);
   offset += len + 1;
 }
 idx.end();
