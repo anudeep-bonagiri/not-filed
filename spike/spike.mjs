@@ -1,11 +1,12 @@
 // Spike: one real value from each thing the idea rests on. No mock, no sample file.
+// Usage: node spike/spike.mjs <17 character DCAD account number>, or set SPIKE_ACCOUNT. No account is kept in this file.
 // Needs: the three DCAD ZIPs unzipped under data/raw/<year>/x, the form in data/forms, the statute in data/law.
 import fs from "node:fs";
 import readline from "node:readline";
 import { PDFDocument } from "pdf-lib";
 
-const ACCT = process.argv[2] ?? "00000000000000000"; // one Dallas County home account
 const fail = (m) => { console.log("MISSING: " + m); process.exit(1); };
+const ACCT = process.argv[2] ?? process.env.SPIKE_ACCOUNT ?? fail("an account number (pass one as the first argument or set SPIKE_ACCOUNT)");
 const t0 = Date.now();
 
 function parse(line) { return line.slice(1, -1).split('","'); }

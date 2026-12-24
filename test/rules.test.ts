@@ -10,9 +10,9 @@ const home = (o: Partial<Home> = {}): Home => ({
 });
 
 describe("owner is a person", () => {
-  it("accepts people", () => { expect(isPerson("DOE JANE & JOHN")).toBe(true); });
+  it("accepts people", () => { expect(isPerson("DOE JOHN & JANE MARIE")).toBe(true); });
   it("rejects companies, trusts and estates", () => {
-    for (const n of ["ACERVIEW TECHNOLOGY GROUP LLC", "SMITH FAMILY TRUST", "JONES MARY EST OF", "AMH 2014-2 BORROWER LP", "FIRST BAPTIST CHURCH"]) expect(isPerson(n)).toBe(false);
+    for (const n of ["SAMPLE TECHNOLOGY GROUP LLC", "SMITH FAMILY TRUST", "JONES MARY EST OF", "AMH 2014-2 BORROWER LP", "FIRST BAPTIST CHURCH"]) expect(isPerson(n)).toBe(false);
   });
   it("rejects when a business name is set", () => { expect(isPerson("DOE JANE", "DOE RENTALS")).toBe(false); });
 });
