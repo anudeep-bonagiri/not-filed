@@ -326,7 +326,7 @@ export default function Page() {
           </div>
 
           <aside className="plate" id="count">
-            {by ? <p>{t.platePre} <a href="#how" onClick={openHow}>{t.plateHomes(num(by["2025"]))}</a> {t.plateOurs} {t.plateTheirs} <Out href={NBC}>{t.plateEst}</Out> {t.plateMay}</p> : null}
+            {by ? <p>{t.platePre} <a href="#how" onClick={openHow}>{t.plateHomes(num(by["2025"]))}</a> {t.plateMay}</p> : null}
             {openYear && <p>{t.closes(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.late.url}>{SOURCES.late.label}</Out></p>}
           </aside>
 
