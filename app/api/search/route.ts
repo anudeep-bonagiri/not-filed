@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { ready, search, countyCount } from "@/lib/store";
-import { card } from "@/lib/rules";
-import { lastDayToClaim, daysLeft, schoolValueFloor, dollarFloor } from "@/lib/law";
+import { card, type Home } from "@/lib/rules";
+import { lastDayToClaim, daysLeft, schoolValueFloor, schoolRate, dollarFloor } from "@/lib/law";
+import { SAMPLE_HOME } from "@/lib/sample";
 
 export const dynamic = "force-dynamic";
 
@@ -15,26 +16,29 @@ export async function POST(req: Request) {
   return answer(typeof body?.q === "string" ? body.q : "");
 }
 
+function result(h: Home, today: Date) {
+  const c = card(h);
+  return {
+    account: h.a,
+    address: `${[h.n, h.h, h.s].filter(Boolean).join(" ")}${h.u ? " #" + h.u : ""}, ${h.c.replace(/\s*\(.*\)/, "")} ${h.z}`,
+    isd: h.isd,
+    status: c.status,
+    estate: c.estate,
+    years: c.years.map((y) => ({
+      ...y,
+      lastDay: lastDayToClaim(y.year).toISOString().slice(0, 10),
+      daysLeft: daysLeft(y.year, today),
+      schoolValue: schoolValueFloor(y.year, h.y[String(y.year)]?.v ?? null),
+      rate: schoolRate(y.year, h.isd),
+      dollars: dollarFloor(y.year, h.y[String(y.year)]?.v ?? null, h.isd),
+    })),
+  };
+}
+
+// connected is true only on a computer that holds the roll extract. The public site has county totals and the made-up home.
 function answer(text: string) {
-  const q = text.slice(0, 120);
-  if (!ready()) return NextResponse.json({ connected: false, results: [], count: null });
   const today = new Date();
-  const results = search(q).map((h) => {
-    const c = card(h);
-    return {
-      account: h.a,
-      address: `${[h.n, h.h, h.s].filter(Boolean).join(" ")}${h.u ? " #" + h.u : ""}, ${h.c.replace(/\s*\(.*\)/, "")} ${h.z}`,
-      isd: h.isd,
-      status: c.status,
-      estate: c.estate,
-      years: c.years.map((y) => ({
-        ...y,
-        lastDay: lastDayToClaim(y.year).toISOString().slice(0, 10),
-        daysLeft: daysLeft(y.year, today),
-        schoolValue: schoolValueFloor(y.year, h.y[String(y.year)]?.v ?? null),
-        dollars: dollarFloor(y.year, h.y[String(y.year)]?.v ?? null, h.isd),
-      })),
-    };
-  });
-  return NextResponse.json({ connected: true, results, count: countyCount() });
+  const connected = ready();
+  const results = connected ? search(text.slice(0, 120)).map((h) => result(h, today)) : [];
+  return NextResponse.json({ connected, results, count: countyCount(), sample: result(SAMPLE_HOME, today) });
 }
