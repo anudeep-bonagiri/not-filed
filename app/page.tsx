@@ -8,13 +8,15 @@ import { play, setSound } from "./sound";
 import { DAY, lastNum, localToday, longDate, todayNum, typedDate, type Lang } from "./dates";
 
 type Verdict = keyof (typeof TEXT)["en"]["v"];
-type Year = { year: number; verdict: Verdict; lastDay: string; daysLeft: number; schoolValue: number | null; dollars: number | null };
+type Year = { year: number; verdict: Verdict; lastDay: string; daysLeft: number; schoolValue: number | null; rate: number | null; dollars: number | null };
 type Result = { account: string; address: string; isd: string; status: "amber" | "green" | "grey"; estate: boolean; years: Year[] };
-type Data = { connected: boolean; results: Result[]; count: { flagged2026: number; byYear: Record<string, number>; homes: number; built: string } | null };
+type Data = { connected: boolean; results: Result[]; sample: Result; count: { flagged2026: number; byYear: Record<string, number>; homes: number; built: string; leftOut2025: number } };
 
 const YEARS = [2024, 2025, 2026];
 // Shown before anyone types. A made-up home, never a real one: nobody's house belongs on this page unless they typed it.
-const SAMPLE: Result = { account: "SAMPLE", address: "100 SAMPLE ST, DUNCANVILLE", isd: "", status: "amber", estate: false, years: YEARS.map((year) => ({ year, verdict: "not_on_record", lastDay: "", daysLeft: 0, schoolValue: null, dollars: null })) };
+// The server sends the same home worked through the real rules (lib/sample.ts). This copy only fills the first paint.
+const SAMPLE: Result = { account: "SAMPLE", address: "100 SAMPLE ST, DUNCANVILLE 75137", isd: "", status: "amber", estate: false, years: YEARS.map((year) => ({ year, verdict: "not_on_record", lastDay: "", daysLeft: 0, schoolValue: null, rate: null, dollars: null })) };
+const COUNTY_SEARCH = "https://www.dallascad.org/SearchAddr.aspx";
 const NBC = "https://www.nbcdfw.com/news/local/thousands-of-dallas-county-homeowners-may-be-missing-a-property-tax-break/4072463/";
 const money = (n: number) => "$" + n.toLocaleString("en-US");
 const num = (n: number) => n.toLocaleString("en-US");
@@ -51,6 +53,7 @@ export default function Page() {
   const [sound, setSnd] = useState(false);
   const [idle, setIdle] = useState(true);
   const [need, setNeed] = useState(false);
+  const [hide, setHide] = useState(false); // ?hide in the link: for a screen recording of a real lookup, no address or account is drawn
   const t = TEXT[lang];
 
   const wall = useRef<HTMLElement>(null);
@@ -71,13 +74,14 @@ export default function Page() {
       setData(d); setAsked(typed); setPicked(d.results.length === 1 ? d.results[0].account : null);
     } finally { setBusy(false); }
   };
-  useEffect(() => { const n = localToday(); setToday(n); setDay(n); run("", false); return () => { timers.current.forEach(clearTimeout); cancelAnimationFrame(anim.current); }; }, []);
+  useEffect(() => { const n = localToday(); setToday(n); setDay(n); setHide(new URLSearchParams(location.search).has("hide")); run("", false); return () => { timers.current.forEach(clearTimeout); cancelAnimationFrame(anim.current); }; }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  // Before a lookup, and when no county file is loaded, the box holds the made-up sample.
+  // Before a lookup the box holds the made-up home. A typed address on a site with no roll gets a plain "not looked up", never the sample.
   const results = asked && data?.connected ? data.results : [];
-  const sample = !asked || !data?.connected;
-  const found = sample ? SAMPLE : results.find((r) => r.account === picked) ?? null;
+  const sample = !asked;
+  const offline = asked && !!data && !data.connected;
+  const found = sample ? data?.sample ?? SAMPLE : results.find((r) => r.account === picked) ?? null;
   const years = found ? [...found.years].sort((a, b) => a.year - b.year) : [];
   const flagged = years.filter((y) => y.verdict === "not_on_record");
   const stamped = lived === true && flagged.length > 0;
@@ -88,7 +92,8 @@ export default function Page() {
   const shutYears = flagged.filter((y) => left(y.year) < 0).map((y) => y.year);
   const flagUp = open && stamped && openYears.length > 0;
   const emptyBox = !!found && found.status === "grey" && years[years.length - 1]?.verdict === "mailed_elsewhere";
-  const real = !!found && !sample; // only a looked-up home gets a form
+  const formHref = found ? `/api/form?a=${found.account}&lived=yes&lang=${lang}` : "";
+  const formText = sample ? t.exFormGet : t.form;
   const openYear = YEARS.find((y) => lastNum(y) >= today);
   const by = data?.count?.byYear;
   const built = data?.count?.built ? new Intl.DateTimeFormat(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago" }).format(new Date(data.count.built)) : null;
@@ -155,6 +160,7 @@ export default function Page() {
     if (useSample) { setQ(""); setAsked(false); } else { setPicked(null); run(text); }
     swing(from);
   };
+  const walk = () => { setQ(""); setAsked(false); fresh(); };
   const again = () => { shut(90); later(380, () => input.current?.focus({ preventScroll: true })); };
 
   const knobDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -207,7 +213,7 @@ export default function Page() {
       <span className="head">{flagUp && <span className="fcount"><b>{left(oldest)}</b><i>{t.flagDays}</i></span>}</span>
     </span>
   );
-  const flagLabel = flagUp ? t.flagUp(left(oldest), oldest) + (real ? ". " + t.form : "") : t.flagDown;
+  const flagLabel = flagUp ? t.flagUp(left(oldest), oldest) + ". " + formText : t.flagDown;
 
   // One switch, shown in the cap on a laptop and below the curb on a phone, where the raised flag needs the corner.
   const sndBtn = (
@@ -231,9 +237,9 @@ export default function Page() {
 
         <div className="stage">
           {/* The flag: one steel bar on one pivot, screwed into a mortar joint. Up only when something has to go out. */}
-          {flagUp && real
-            ? <a className="flag up" href={`/api/form?a=${found!.account}&lived=yes&lang=${lang}`} aria-label={flagLabel}>{flagBody}</a>
-            : <div className={flagUp ? "flag up" : "flag"} role="img" aria-label={flagLabel}>{flagBody}</div>}
+          {flagUp
+            ? <a className="flag up" href={formHref} aria-label={flagLabel}>{flagBody}</a>
+            : <div className="flag" role="img" aria-label={flagLabel}>{flagBody}</div>}
           {!flagUp && <p className="flagnote" aria-hidden="true">{t.flagDown}</p>}
 
           <div className="frame">
@@ -248,17 +254,25 @@ export default function Page() {
                 <button type="button" className="again" onClick={again}>{t.another}</button>
                 {busy && !found && <p className="wallnote" role="status">{t.looking}</p>}
                 {!busy && asked && data?.connected && results.length === 0 && <p className="wallnote" role="status">{t.none}</p>}
+                {!busy && offline && (
+                  <div className="off" role="status">
+                    <p className="wallnote">{t.offTitle}</p>
+                    <p>{t.offWhy}</p>
+                    <p><Out href={COUNTY_SEARCH}>{t.offCounty}</Out></p>
+                    <p><button type="button" className="link" onClick={walk}>{t.offSample}</button></p>
+                  </div>
+                )}
                 {!busy && results.length > 1 && !found && (
                   <div className="pick">
                     <p>{results.length} {t.pick}</p>
-                    <ul>{results.map((r) => <li key={r.account}><button type="button" onClick={() => { setPicked(r.account); fresh(); }}>{r.address}</button></li>)}</ul>
+                    <ul>{results.map((r) => <li key={r.account}><button type="button" onClick={() => { setPicked(r.account); fresh(); }}>{hide ? `${t.match} ${results.indexOf(r) + 1}` : r.address}</button></li>)}</ul>
                   </div>
                 )}
                 {found && (
                   <>
                     {sample && <p className="tag">{t.exTag}</p>}
-                    <p className="addr">{found.address}</p>
-                    {!sample && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${found.account}`}>{t.record}: {t.account.toLowerCase()} {found.account}</Out></p>}
+                    <p className="addr">{hide && !sample ? t.hidden : found.address}</p>
+                    {!sample && !hide && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${found.account}`}>{t.record}: {t.account.toLowerCase()} {found.account}</Out></p>}
                     {results.length > 1 && <p className="acct"><button type="button" className="link" onClick={() => { setPicked(null); fresh(); }}>{t.change} ({results.length})</button></p>}
                     {emptyBox ? <h2 className="verdict painted">{t.mailedAway}</h2> : <h2 className="verdict">{t[found.status]}</h2>}
                     {emptyBox && <ul className="plain-years">{years.map((y) => <li key={y.year}><b>{y.year}</b> {t.v[y.verdict]}</li>)}</ul>}
@@ -290,9 +304,7 @@ export default function Page() {
                 </ul>
               )}
 
-              {stamped && (real
-                ? <a className="reply" href={`/api/form?a=${found!.account}&lived=yes&lang=${lang}`}><small>{t.replyTo}</small>{t.form}</a>
-                : <p className="reply held"><small>{t.replyTo}</small>{t.exForm}</p>)}
+              {stamped && <a className="reply" href={formHref}><small>{t.replyTo}</small>{formText}</a>}
             </div>
 
             <div className={idle && !q ? "door idle" : "door"} ref={door}>
@@ -300,8 +312,8 @@ export default function Page() {
                 <h1>{t.headline.split(/(?<=\.) /).map((line) => <span key={line}>{line} </span>)}</h1>
                 <p className="sub">{t.sub}</p>
                 <label htmlFor="address">{t.inputLabel}</label>
-                <input id="address" ref={input} value={q} onChange={(e) => { setQ(e.target.value); setNeed(false); }} placeholder={t.placeholder} aria-describedby="trust" maxLength={120} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />
-                <p className="tag" id="trust">{need ? <b role="alert">{t.needAddr}</b> : t.trust}</p>
+                <input id="address" ref={input} value={q} onChange={(e) => { setQ(e.target.value); setNeed(false); }} placeholder={t.placeholder} aria-describedby="trust" maxLength={120} style={hide ? ({ WebkitTextSecurity: "disc" } as React.CSSProperties) : undefined} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />
+                <p className="tag" id="trust">{need ? <b role="alert">{t.needAddr}</b> : <>{t.trust}{data && <> {data.connected ? t.trustOn : t.trustOff}</>}</>}</p>
                 {/* The pull: one cream bar with the knob set in it. Tap it, or drag it down and the door follows the thumb. */}
                 <button type="button" className="pull" onPointerDown={knobDown} onPointerMove={knobMove} onPointerUp={knobUp} onPointerCancel={knobCancel} onClick={(e) => { if (e.detail === 0 && !open) pull(0); }}>
                   <span className="knob" aria-hidden="true" />
@@ -314,7 +326,7 @@ export default function Page() {
           </div>
 
           <aside className="plate" id="count">
-            {by ? <p>{t.platePre} <a href="#how" onClick={openHow}>{t.plateHomes(num(by["2025"]))}</a> {t.plateOurs} {t.plateTheirs} <Out href={NBC}>{t.plateEst}</Out> {t.plateMay}</p> : data && !data.connected ? <p>{t.noData}</p> : null}
+            {by ? <p>{t.platePre} <a href="#how" onClick={openHow}>{t.plateHomes(num(by["2025"]))}</a> {t.plateOurs} {t.plateTheirs} <Out href={NBC}>{t.plateEst}</Out> {t.plateMay}</p> : null}
             {openYear && <p>{t.closes(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.late.url}>{SOURCES.late.label}</Out></p>}
           </aside>
 
@@ -353,21 +365,22 @@ export default function Page() {
             <p>{t.idAsk}</p>
             <p>{t.formNote}</p>
             <p>{t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
-            <details>
+            <details open>
               <summary>{t.moreValue}</summary>
+              {sample && <p>{t.exValue}</p>}
               {flagged.map((y) => (
                 <p key={y.year}>
                   <b>{y.year}</b>:{" "}
                   {y.schoolValue != null && <>{money(y.schoolValue)} {t.value} (<Out href={SOURCES.school.url}>{SOURCES.school.label}</Out>, <Out href={SOURCES.roll.url}>{SOURCES.roll.label}</Out>). </>}
-                  {y.dollars != null ? money(y.dollars) : t.noRate}
+                  {y.dollars != null && y.rate != null ? <>{t.schoolTax(y.year, String(y.rate), money(y.dollars))} (<Out href={SOURCES.rates.url}>{SOURCES.rates.label}</Out>)</> : t.noRate}
                 </p>
               ))}
             </details>
           </div>
         )}
         {open && found?.estate && <p className="notes">{t.estate} <Out href="https://www.dallascad.org/Forms/Exemptions.pdf">dallascad.org</Out></p>}
-        <p className="lead">{t.lead}</p>
-        {by && <p className="count">{t.whyA} {t.whyNum(num(by["2025"]))} {t.whyB} {t.countMore(num(by["2026"]), num(by["2024"]))}</p>}
+        {data?.connected && <p className="lead">{t.lead}</p>}
+        {by && <p className="count">{t.whyA} {t.whyNum(num(by["2025"]))} {t.whyB} {t.whyLeft(num(data!.count.leftOut2025))} {t.countMore(num(by["2026"]), num(by["2024"]))}</p>}
         {data && <p className="state" role="status">{data.connected ? <>{built && <><Out href={SOURCES.roll.url}>{t.source(built)}</Out> </>}{t.notConnected}</> : t.noData}</p>}
         <details id="how">
           <summary>{t.howCount}</summary>
