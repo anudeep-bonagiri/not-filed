@@ -1,0 +1,38 @@
+{
+ "built": "2026-12-24T07:57:25.776Z",
+ "homes": 617738,
+ "flagged_by_year": {
+  "2024": 51441,
+  "2025": 56584,
+  "2026": 65850
+ },
+ "flagged_any_year": 71109,
+ "verdict_by_year": {
+  "2024": {
+   "mailed_elsewhere": 61358,
+   "not_on_record": 51441,
+   "on_record": 417181,
+   "not_a_person": 62364,
+   "different_owner": 20771,
+   "no_record": 4034,
+   "other_exemption": 589
+  },
+  "2025": {
+   "mailed_elsewhere": 68424,
+   "not_on_record": 56584,
+   "on_record": 416716,
+   "not_a_person": 61074,
+   "different_owner": 13433,
+   "other_exemption": 645,
+   "no_record": 862
+  },
+  "2026": {
+   "mailed_elsewhere": 76867,
+   "not_on_record": 65850,
+   "on_record": 409364,
+   "different_owner": 6329,
+   "not_a_person": 58672,
+   "other_exemption": 656
+  }
+ }
+}

@@ -1,16 +1,23 @@
 // Read-only store over the local extract built by `npm run load` and `npm run count`.
-// This stands in until the Supabase database is connected. Same data, same rules.
+// The extract names real owners, so it stays on the computer that built it. It is never committed or deployed.
+// ROLL_DIR points the store at another folder. The tests use it to read a made-up fixture.
 import fs from "node:fs";
 import path from "node:path";
-import { addrKey, type Home } from "./rules";
+import { addrKey, situsLine, type Home } from "./rules";
+import totals from "./county.json";
 
-const DIR = path.join(process.cwd(), "data", "index");
+const DIR = process.env.ROLL_DIR ?? path.join(process.cwd(), "data", "index");
 type Ent = { key: string; unit: string; zip: string; off: number; len: number };
 let byNum: Map<string, Ent[]> | null = null;
 let byAcct: Map<string, Ent> | null = null;
 
 export function ready(): boolean {
   return fs.existsSync(path.join(DIR, "search.tsv")) && fs.existsSync(path.join(DIR, "accounts.jsonl"));
+}
+
+// One line of search.tsv: where a home sits in accounts.jsonl. scripts/count.ts writes these.
+export function indexLine(h: Home, offset: number, len: number): string {
+  return `${h.a}\t${situsLine(h)}\t${h.u}\t${h.z}\t${offset}\t${len}\n`;
 }
 
 function load() {
@@ -57,9 +64,7 @@ export function search(q: string, limit = 8): Home[] {
   return hits.slice(0, limit).map(read);
 }
 
-export function countyCount(): { flagged2026: number; byYear: Record<string, number>; anyYear: number; homes: number; built: string } | null {
-  try {
-    const c = JSON.parse(fs.readFileSync(path.join(DIR, "count.json"), "utf8"));
-    return { flagged2026: c.flagged_by_year["2026"], byYear: c.flagged_by_year, anyYear: c.flagged_any_year, homes: c.homes, built: c.built };
-  } catch { return null; }
+// County totals only, from lib/county.json (written by scripts/count.ts). No home is in that file, so it can be public.
+export function countyCount() {
+  return { flagged2026: totals.flagged_by_year["2026"], byYear: totals.flagged_by_year as Record<string, number>, anyYear: totals.flagged_any_year, homes: totals.homes, built: totals.built, leftOut2025: totals.verdict_by_year["2025"].different_owner };
 }
