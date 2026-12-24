@@ -278,3 +278,5 @@ details p, details li { margin: 0 0 10px; }
   .door.idle, .reply, .flag.up .arm { animation: none; }
   .env, .arm, .head, .sill, .pull, .act, .quiet { transition: none; }
 }
+.own { margin: 0; text-align: center; }
+.own a { display: inline-block; padding: 12px 0; }

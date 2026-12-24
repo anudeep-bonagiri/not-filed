@@ -335,7 +335,8 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
                   <span className="knob" aria-hidden="true" />
                   {roll ? t.pull : t.pullSample}
                 </button>
-                {roll && <button type="button" className="link sample" onClick={() => { if (!open) pull(0, true); }}>{t.trySample}</button>}
+                {roll ? <button type="button" className="link sample" onClick={() => { if (!open) pull(0, true); }}>{t.trySample}</button>
+                  : <p className="sample own"><Out href={COUNTY_SEARCH}>{t.offCounty}</Out></p>}
               </form>
               <span className="face rear" aria-hidden="true" />
             </div>
@@ -392,7 +393,6 @@ export function Mailbox({ hasRoll }: { hasRoll: boolean }) {
         {by && <p className="tally">{t.tallyPre} <a href="#how" onClick={openHow}>{t.tallyHomes(num(by["2025"]))}</a> {t.tallyMay}</p>}
         <p>{t.what}</p>
         {openYear && <p>{t.closes(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.late.url}>{SOURCES.late.label}</Out></p>}
-        {!roll && <p><Out href={COUNTY_SEARCH}>{t.offCounty}</Out></p>}
         {data && <p className="state" role="status">{t.about} {data.connected ? <>{t.lookup} {built && <><Out href={SOURCES.roll.url}>{t.source(built)}</Out> </>}{t.notConnected}</> : t.noData}</p>}
         <details id="how">
           <summary>{t.howCount}</summary>
