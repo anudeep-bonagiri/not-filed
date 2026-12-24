@@ -50,6 +50,7 @@ export default function Page() {
   const [held, setHeld] = useState(false);
   const [sound, setSnd] = useState(false);
   const [idle, setIdle] = useState(true);
+  const [need, setNeed] = useState(false);
   const t = TEXT[lang];
 
   const wall = useRef<HTMLElement>(null);
@@ -64,7 +65,8 @@ export default function Page() {
   const run = async (query: string, typed = true) => {
     setBusy(typed);
     try {
-      const r = await fetch("/api/search?q=" + encodeURIComponent(query));
+      // A typed address goes in the body, not the link, so it stays out of the host's request log.
+      const r = typed ? await fetch("/api/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: query }) }) : await fetch("/api/search");
       const d: Data = await r.json();
       setData(d); setAsked(typed); setPicked(d.results.length === 1 ? d.results[0].account : null);
     } finally { setBusy(false); }
@@ -140,9 +142,17 @@ export default function Page() {
     ], ms, 0, () => setIdle(true));
     play("clap", (ms * 0.7) / 1000);
   };
-  const pull = (from = 0) => {
+  // An empty box never opens the door by itself: the sample has its own labelled link.
+  const pull = (from = 0, useSample = false) => {
     const text = q.trim();
-    if (text) { setPicked(null); run(text); } else setAsked(false);
+    if (!text && !useSample) {
+      setNeed(true);
+      if (from > 0) shut(from, 220); else setIdle(true);
+      input.current?.focus({ preventScroll: true });
+      return;
+    }
+    setNeed(false);
+    if (useSample) { setQ(""); setAsked(false); } else { setPicked(null); run(text); }
     swing(from);
   };
   const again = () => { shut(90); later(380, () => input.current?.focus({ preventScroll: true })); };
@@ -167,6 +177,12 @@ export default function Page() {
     grip.current = null;
     if (!g.moved) pull(0);
     else shut(g.a, 220);
+  };
+  // The page took the touch back to scroll: let the door go, look nothing up.
+  const knobCancel = () => {
+    const g = grip.current; if (!g) return;
+    grip.current = null;
+    if (g.a > 0) shut(g.a, 220); else setIdle(true);
   };
 
   // Slide the ring to a day, so the years close one by one on the way.
@@ -193,18 +209,25 @@ export default function Page() {
   );
   const flagLabel = flagUp ? t.flagUp(left(oldest), oldest) + (real ? ". " + t.form : "") : t.flagDown;
 
+  // One switch, shown in the cap on a laptop and below the curb on a phone, where the raised flag needs the corner.
+  const sndBtn = (
+    <button type="button" className="snd" aria-label={t.sound} aria-pressed={sound} onClick={toggleSound}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path className="cone" d="M3 9h4l6-5v16l-6-5H3z" />{sound ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13" /> : <path d="M16 9l6 6M22 9l-6 6" />}</svg>
+            <span>{sound ? t.soundOn : t.soundOff}</span>
+          </button>
+  );
+
   return (
     <>
       <main className="wall" ref={wall} data-open={open} data-status={found?.status}>
+        <div className="cap">
         <p className="brand"><b>{t.title}</b> <span>{t.place}</span></p>
         <header className="top">
           <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
           <button type="button" lang="es" aria-pressed={lang === "es"} onClick={() => setLang("es")}>Español</button>
-          <button type="button" className="snd" aria-label={t.sound} aria-pressed={sound} onClick={toggleSound}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path className="cone" d="M3 9h4l6-5v16l-6-5H3z" />{sound ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13" /> : <path d="M16 9l6 6M22 9l-6 6" />}</svg>
-            <span>{sound ? t.soundOn : t.soundOff}</span>
-          </button>
+          {sndBtn}
         </header>
+        </div>
 
         <div className="stage">
           {/* The flag: one steel bar on one pivot, screwed into a mortar joint. Up only when something has to go out. */}
@@ -277,15 +300,14 @@ export default function Page() {
                 <h1>{t.headline.split(/(?<=\.) /).map((line) => <span key={line}>{line} </span>)}</h1>
                 <p className="sub">{t.sub}</p>
                 <label htmlFor="address">{t.inputLabel}</label>
-                <input id="address" ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.sampleNum} maxLength={120} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />
-                <p className="tag">{t.tagShort}</p>
-                <span className="pullrow">
-                  <button type="button" className="knob" aria-label={t.pullLabel} onPointerDown={knobDown} onPointerMove={knobMove} onPointerUp={knobUp} onPointerCancel={knobUp} onClick={(e) => { if (e.detail === 0 && !open) pull(0); }} />
-                  <span className="gowrap">
-                    <button type="submit" className="go">{t.pull}</button>
-                    <small>{t.pullHint}</small>
-                  </span>
-                </span>
+                <input id="address" ref={input} value={q} onChange={(e) => { setQ(e.target.value); setNeed(false); }} placeholder={t.placeholder} aria-describedby="trust" maxLength={120} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />
+                <p className="tag" id="trust">{need ? <b role="alert">{t.needAddr}</b> : t.trust}</p>
+                {/* The pull: one cream bar with the knob set in it. Tap it, or drag it down and the door follows the thumb. */}
+                <button type="button" className="pull" onPointerDown={knobDown} onPointerMove={knobMove} onPointerUp={knobUp} onPointerCancel={knobCancel} onClick={(e) => { if (e.detail === 0 && !open) pull(0); }}>
+                  <span className="knob" aria-hidden="true" />
+                  {t.pull}
+                </button>
+                <button type="button" className="link sample" onClick={() => { if (!open) pull(0, true); }}>{t.trySample}</button>
               </form>
               <span className="face rear" aria-hidden="true" />
             </div>
@@ -324,6 +346,7 @@ export default function Page() {
       </main>
 
       <section className="below">
+        <p className="sndrow">{sndBtn}</p>
         {found && stamped && (
           <div className="notes">
             <h2>{t.before}</h2>
