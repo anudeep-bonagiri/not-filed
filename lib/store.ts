@@ -57,9 +57,9 @@ export function search(q: string, limit = 8): Home[] {
   return hits.slice(0, limit).map(read);
 }
 
-export function countyCount(): { flagged2026: number; anyYear: number; homes: number; built: string } | null {
+export function countyCount(): { flagged2026: number; byYear: Record<string, number>; anyYear: number; homes: number; built: string } | null {
   try {
     const c = JSON.parse(fs.readFileSync(path.join(DIR, "count.json"), "utf8"));
-    return { flagged2026: c.flagged_by_year["2026"], anyYear: c.flagged_any_year, homes: c.homes, built: c.built };
+    return { flagged2026: c.flagged_by_year["2026"], byYear: c.flagged_by_year, anyYear: c.flagged_any_year, homes: c.homes, built: c.built };
   } catch { return null; }
 }
