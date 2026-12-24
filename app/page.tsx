@@ -11,8 +11,8 @@ type Result = { account: string; address: string; isd: string; status: "amber" |
 type Data = { connected: boolean; results: Result[]; count: { flagged2026: number; byYear: Record<string, number>; homes: number; built: string } | null };
 
 const YEARS = [2024, 2025, 2026];
-// The home shown before anyone types. Address and account number only, never the owner's name.
-const EXAMPLE = "100 SAMPLE ST, Duncanville";
+// Shown before anyone types. A made-up home, never a real one: nobody's house belongs on this page unless they typed it.
+const SAMPLE: Result = { account: "SAMPLE", address: "100 SAMPLE ST, DUNCANVILLE", isd: "", status: "amber", estate: false, years: YEARS.map((year) => ({ year, verdict: "not_on_record", lastDay: "", daysLeft: 0, schoolValue: null, dollars: null })) };
 const NBC = "https://www.nbcdfw.com/news/local/thousands-of-dallas-county-homeowners-may-be-missing-a-property-tax-break/4072463/";
 const money = (n: number) => "$" + n.toLocaleString("en-US");
 const num = (n: number) => n.toLocaleString("en-US");
@@ -164,12 +164,13 @@ export default function Page() {
     // On a phone the file sits below the box, so bring it up once there is something in it.
     if (typed && query && window.innerWidth < 900) requestAnimationFrame(() => document.getElementById("file")?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   };
-  useEffect(() => { setToday(localToday()); run(EXAMPLE, false); }, []);
+  useEffect(() => { setToday(localToday()); run("", false); }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  // Before a lookup the sheet holds the example, and only if it resolved to exactly one home.
-  const results = data && (asked || data.results.length === 1) ? data.results : [];
-  const found = results.find((r) => r.account === picked) ?? null;
+  // Before a lookup, and when no county file is loaded, the sheet holds the made-up sample.
+  const results = asked && data?.connected ? data.results : [];
+  const sample = !asked || !data?.connected;
+  const found = sample ? SAMPLE : results.find((r) => r.account === picked) ?? null;
   const openYear = YEARS.find((y) => lastNum(y) >= today);
   const by = data?.count?.byYear;
   const built = data?.count?.built ? new Intl.DateTimeFormat(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago" }).format(new Date(data.count.built)) : null;
@@ -207,7 +208,7 @@ export default function Page() {
               </div>
             )}
             {results.length > 1 && found && <p className="fine"><button type="button" className="link ink" onClick={() => setPicked(null)}>{t.change} ({results.length})</button></p>}
-            {found ? <Found key={found.account} r={found} lang={lang} today={today} example={!asked} /> : results.length > 1 ? null : <Resting lang={lang} today={today} />}
+            {found ? <Found key={found.account} r={found} lang={lang} today={today} example={sample} /> : results.length > 1 ? null : <Resting lang={lang} today={today} />}
           </section>
         </div>
 

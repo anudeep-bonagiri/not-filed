@@ -38,7 +38,7 @@ export function getHome(acct: string): Home | null {
   return e ? read(e) : null;
 }
 
-// "100 SAMPLE ST, Duncanville 75137" -> homes whose street line starts with "100 SAMPLE ST"
+// "100 SAMPLE ST, Duncanville 75137" -> homes whose street line starts with "100 SAMPLE"
 export function search(q: string, limit = 8): Home[] {
   load();
   const zip = /\b(\d{5})\b(?!.*\b\d{5}\b)/.exec(q.replace(/^\s*\d+/, ""))?.[1];

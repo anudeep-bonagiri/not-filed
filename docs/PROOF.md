@@ -8,9 +8,9 @@ Newest last. Each entry is a real run of the sponsor's tech in this project.
 Commit: no commit yet
 Exit 0 in 1 s
 ```
-2026 account 00000000000000000: property "100 SAMPLE ST, DUNCANVILLE 75137" | mailing "100 SAMPLE ST, DUNCANVILLE 75137" | owner name present (17 chars) | homestead row: none
-2025 account 00000000000000000: property "100 SAMPLE ST, DUNCANVILLE 75137" | mailing "100 SAMPLE ST, DUNCANVILLE 75137" | owner name present (17 chars) | homestead row: none
-2024 account 00000000000000000: property "100 SAMPLE ST, DUNCANVILLE 75137" | mailing "100 SAMPLE ST, DUNCANVILLE 75137" | owner name present (17 chars) | homestead row: none
+2026 account [account hidden]: property "100 SAMPLE ST, DUNCANVILLE 75137" | mailing "100 SAMPLE ST, DUNCANVILLE 75137" | owner name present (17 chars) | homestead row: none
+2025 account [account hidden]: property "100 SAMPLE ST, DUNCANVILLE 75137" | mailing "100 SAMPLE ST, DUNCANVILLE 75137" | owner name present (17 chars) | homestead row: none
+2024 account [account hidden]: property "100 SAMPLE ST, DUNCANVILLE 75137" | mailing "100 SAMPLE ST, DUNCANVILLE 75137" | owner name present (17 chars) | homestead row: none
 roll: first value after 1.0 s for three years
 50-114.pdf: 4 pages, 64 form fields, encrypted: false
   first fields: TextField:Appraisal Districts County Name | TextField:Appraisal District Account Number if known | RadioGroup:Are you filing a late application | TextField:Tax Years for Application | CheckBox:General Residence Homestead Exemption | CheckBox:100 Percent Disabled Veteran or Surviving Spouse Is the disability a permanent total disability | CheckBox:Surviving Spouse of an Armed Services Member Killed or Fatally Injured in the Line of Duty | CheckBox:Surviving Spouse of a First Responder Killed in the Line of Duty | CheckBox:Surviving Spouse of Certain Qualifying Veteran | CheckBox:Donated Residence of Partially Disabled Veteran or Surviving Spouse | CheckBox:Disabled Person | CheckBox:Person Age 65 or Older or Surviving Spouse
