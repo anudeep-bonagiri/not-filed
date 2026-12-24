@@ -7,6 +7,7 @@ Newest last. Each entry is a real run of the sponsor's tech in this project.
 ## 2026-12-23 22:01 PASS command: `npm run -s spike`
 Commit: no commit yet
 Exit 0 in 1 s
+Address and account masked by hand after the run. The run read a real account. The script prints no owner name.
 ```
 2026 account [account hidden]: property "100 SAMPLE ST, DUNCANVILLE 75137" | mailing "100 SAMPLE ST, DUNCANVILLE 75137" | owner name present (17 chars) | homestead row: none
 2025 account [account hidden]: property "100 SAMPLE ST, DUNCANVILLE 75137" | mailing "100 SAMPLE ST, DUNCANVILLE 75137" | owner name present (17 chars) | homestead row: none
