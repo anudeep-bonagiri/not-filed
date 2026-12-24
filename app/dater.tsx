@@ -14,7 +14,7 @@ type Mark = { year: number; day: number };
 
 export function Dater({ min, max, day, setDay, marks, lang, resting = false }: { min: number; max: number; day: number; setDay: (d: number) => void; marks: Mark[]; lang: Lang; resting?: boolean }) {
   const t = TEXT[lang];
-  const BASE_Y = resting ? REST : BASE, H = BASE_Y + 46;
+  const BASE_Y = resting ? REST : BASE, H = BASE_Y + 62;
   const wrap = useRef<HTMLDivElement>(null);
   const grab = useRef<number | null>(null);
   const [w, setW] = useState(350);
@@ -69,13 +69,14 @@ export function Dater({ min, max, day, setDay, marks, lang, resting = false }: {
         {ticks.map((k) => <line key={k.x} x1={k.x} y1={BASE_Y - (k.jan ? 12 : 6)} x2={k.x} y2={BASE_Y} className="ink" strokeWidth="1" />)}
         {marks.map((m) => {
           const mx = x(m.day);
-          const anchor = mx < 40 ? "start" : mx > w - 40 ? "end" : "middle";
+          const anchor = mx < 52 ? "start" : mx > w - 52 ? "end" : "middle";
           const tx = anchor === "start" ? mx - 6 : anchor === "end" ? mx + 6 : mx;
           return (
             <g key={m.year}>
               <line x1={mx} y1={BASE_Y} x2={mx} y2={BASE_Y + 10} className="ink" strokeWidth="1" />
               <rect x={mx - 5.5} y={BASE_Y + 10} width="11" height="11" className={day > m.day ? "mark shut" : "mark"} />
               <text x={tx} y={BASE_Y + 38} textAnchor={anchor} className={day > m.day ? "mark-label shut" : "mark-label"}>{m.year}</text>
+              <text x={tx} y={BASE_Y + 54} textAnchor={anchor} className="mark-date">{typedDate(m.day, lang).line}</text>
             </g>
           );
         })}
