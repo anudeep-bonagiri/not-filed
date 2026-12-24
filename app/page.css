@@ -214,6 +214,9 @@ details p, details li { margin: 0 0 10px; }
   #lookup label { padding-top: 6px; }
   .pullrow { padding-top: 4px; }
 }
+@media (min-width: 381px) and (max-width: 999px) {
+  #lookup { padding-top: calc(var(--arch) * 0.68); } /* keeps the first line clear of the arch */
+}
 @media (min-width: 1000px) {
   .wall { --W: 620px; --top: calc(var(--V) * 0.045); --H: calc(var(--V) * 0.7); --sill: calc(var(--V) * 0.22); --far: calc(var(--V) * 2.927); --arch: calc(var(--W) * 0.22); }
   .top { right: 20px; top: 8px; gap: 10px; }
