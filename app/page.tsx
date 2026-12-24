@@ -1,8 +1,10 @@
 "use client";
+// One scene: the brick mailbox column at the curb. Pull the door, the box opens, one envelope per tax year sits as deep as it has days left to claim.
 import { useEffect, useRef, useState } from "react";
 import { TEXT } from "@/lib/text";
 import { SOURCES, daysLeft } from "@/lib/law";
-import { Dater } from "./dater";
+import { Ruler } from "./ruler";
+import { play, setSound } from "./sound";
 import { DAY, lastNum, localToday, longDate, todayNum, typedDate, type Lang } from "./dates";
 
 type Verdict = keyof (typeof TEXT)["en"]["v"];
@@ -17,6 +19,10 @@ const NBC = "https://www.nbcdfw.com/news/local/thousands-of-dallas-county-homeow
 const money = (n: number) => "$" + n.toLocaleString("en-US");
 const num = (n: number) => n.toLocaleString("en-US");
 const Out = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rot = (a: number) => `rotateX(${-a}deg)`;
+const FALL = 35;      // degrees: past this the door drops on its own weight
+const SIDE = [-0.13, 0.11, 0]; // each year stands a little to one side so the far ones show
 
 // The homestead box, drawn as the square checkbox on Form 50-114.
 function Box({ kind }: { kind: "blank" | "marked" | "missing" }) {
@@ -28,197 +34,307 @@ function Box({ kind }: { kind: "blank" | "marked" | "missing" }) {
   );
 }
 
-function Head({ lang }: { lang: Lang }) {
-  const t = TEXT[lang];
-  return <div className="cols-head" aria-hidden="true"><span>{t.colYear}</span><span>{t.colRoll}</span><span>{t.colBox}</span></div>;
-}
-
-// The sheet while nothing is loaded: three typed lines and no boxes, so it cannot be read as a verdict.
-function Resting({ lang, today }: { lang: Lang; today: number }) {
-  const t = TEXT[lang];
-  const marks = YEARS.map((year) => ({ year, day: lastNum(year) })).filter((m) => m.day >= today);
-  return (
-    <>
-      <Head lang={lang} />
-      <ul className="rows">
-        {YEARS.map((y, i) => (
-          <li key={y}><div className="row"><span className="yr">{y}</span><span className="what wait">{i === 0 ? t.here : <span className="dots" aria-hidden="true">{". ".repeat(60)}</span>}</span></div></li>
-        ))}
-      </ul>
-      {marks.length > 0 && <div className="rest-rule"><Dater resting min={today} max={marks[marks.length - 1].day + 60} day={today} setDay={() => {}} marks={marks} lang={lang} /></div>}
-    </>
-  );
-}
-
-function Found({ r, lang, today, example }: { r: Result; lang: Lang; today: number; example: boolean }) {
-  const t = TEXT[lang];
+export default function Page() {
+  const [lang, setLang] = useState<Lang>("en");
+  const [q, setQ] = useState("");
+  const [data, setData] = useState<Data | null>(null);
+  const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [today, setToday] = useState(todayNum);
+  const [open, setOpen] = useState(false);
+  const [mail, setMail] = useState<"out" | "coming" | "in">("out");
   const [lived, setLived] = useState<null | boolean>(null);
   const [day, setDay] = useState(today);
-  const anim = useRef(0);
-  const years = [...r.years].sort((a, b) => a.year - b.year);
-  const flagged = years.filter((y) => y.verdict === "not_on_record");
-  const stamped = lived === true;
-  const left = (year: number) => daysLeft(year, new Date(day * DAY));
-  const max = Math.max(...flagged.map((y) => lastNum(y.year)), today) + 60;
-  useEffect(() => () => cancelAnimationFrame(anim.current), []);
+  const [front, setFront] = useState<number | null>(null);
+  const [held, setHeld] = useState(false);
+  const [sound, setSnd] = useState(false);
+  const [idle, setIdle] = useState(true);
+  const t = TEXT[lang];
 
-  // Slide the stamp to a day, so the rows close one by one on the way.
+  const wall = useRef<HTMLElement>(null);
+  const door = useRef<HTMLDivElement>(null);
+  const file = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const grip = useRef<{ y: number; a: number; moved: boolean } | null>(null);
+  const anim = useRef(0);
+  const timers = useRef<number[]>([]);
+  const later = (ms: number, fn: () => void) => { timers.current.push(window.setTimeout(fn, ms)); };
+
+  const run = async (query: string, typed = true) => {
+    setBusy(typed);
+    try {
+      const r = await fetch("/api/search?q=" + encodeURIComponent(query));
+      const d: Data = await r.json();
+      setData(d); setAsked(typed); setPicked(d.results.length === 1 ? d.results[0].account : null);
+    } finally { setBusy(false); }
+  };
+  useEffect(() => { const n = localToday(); setToday(n); setDay(n); run("", false); return () => { timers.current.forEach(clearTimeout); cancelAnimationFrame(anim.current); }; }, []);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  // Before a lookup, and when no county file is loaded, the box holds the made-up sample.
+  const results = asked && data?.connected ? data.results : [];
+  const sample = !asked || !data?.connected;
+  const found = sample ? SAMPLE : results.find((r) => r.account === picked) ?? null;
+  const years = found ? [...found.years].sort((a, b) => a.year - b.year) : [];
+  const flagged = years.filter((y) => y.verdict === "not_on_record");
+  const stamped = lived === true && flagged.length > 0;
+  const left = (year: number) => daysLeft(year, new Date(day * DAY));
+  const span = lastNum(YEARS[YEARS.length - 1]) - today;
+  const max = Math.max(...flagged.map((y) => lastNum(y.year)), today) + 60;
+  const openYears = flagged.filter((y) => left(y.year) >= 0).map((y) => y.year);
+  const shutYears = flagged.filter((y) => left(y.year) < 0).map((y) => y.year);
+  const flagUp = open && stamped && openYears.length > 0;
+  const emptyBox = !!found && found.status === "grey" && years[years.length - 1]?.verdict === "mailed_elsewhere";
+  const real = !!found && !sample; // only a looked-up home gets a form
+  const openYear = YEARS.find((y) => lastNum(y) >= today);
+  const by = data?.count?.byYear;
+  const built = data?.count?.built ? new Intl.DateTimeFormat(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago" }).format(new Date(data.count.built)) : null;
+  const openHow = () => { (document.getElementById("how") as HTMLDetailsElement).open = true; };
+
+  // The flag clacks when it goes up, and an envelope thuds when its year closes.
+  const wasUp = useRef(false), wasShut = useRef(0);
+  useEffect(() => { if (flagUp && !wasUp.current) play("flag", 0.28); wasUp.current = flagUp; }, [flagUp]);
+  useEffect(() => { if (shutYears.length > wasShut.current) play("thud"); wasShut.current = shutYears.length; }, [shutYears.length]);
+
+  const fresh = () => { setLived(null); setDay(today); setFront(null); };
+
+  // The door. Its angle is set by hand while the knob is held, and by one animation once it is let go.
+  const settle = (frames: Keyframe[], ms: number, end: number, done?: () => void) => {
+    const d = door.current!;
+    const a = d.animate(frames, { duration: ms, fill: "forwards" });
+    a.onfinish = () => { d.style.transform = rot(end); a.cancel(); done?.(); };
+  };
+  const swing = (from: number) => {
+    const quick = still();
+    setIdle(false); setOpen(true); fresh();
+    play("hinge");
+    if (quick) { door.current!.style.transform = rot(90); setMail("in"); file.current?.focus({ preventScroll: true }); return; }
+    settle([
+      { transform: rot(from), easing: "cubic-bezier(.55,0,1,.5)" },
+      { transform: rot(90), offset: 0.65, easing: "ease-out" },
+      { transform: rot(82), offset: 0.775, easing: "ease-in" },
+      { transform: rot(90), offset: 0.875, easing: "ease-out" },
+      { transform: rot(87), offset: 0.94, easing: "ease-in" },
+      { transform: rot(90) },
+    ], 800, 90);
+    later(520, () => {
+      play("clap"); play("paper", 0.1);
+      wall.current?.animate([{ transform: "translateY(0)" }, { transform: "translateY(3px)" }, { transform: "translateY(0)" }], { duration: 110 });
+      setMail("coming");
+      file.current?.focus({ preventScroll: true });
+    });
+    later(520 + 380 + 2 * 140 + 60, () => setMail("in"));
+  };
+  const shut = (from: number, ms = 360) => {
+    timers.current.forEach(clearTimeout); timers.current = [];
+    setMail("out"); setOpen(false);
+    if (still()) { door.current!.style.transform = rot(0); setIdle(true); return; }
+    settle([
+      { transform: rot(from), easing: "cubic-bezier(.5,0,1,.6)" },
+      { transform: rot(0), offset: 0.7, easing: "ease-out" },
+      { transform: rot(4), offset: 0.82, easing: "ease-in" },
+      { transform: rot(0), offset: 0.91, easing: "ease-out" },
+      { transform: rot(1.2), offset: 0.96, easing: "ease-in" },
+      { transform: rot(0) },
+    ], ms, 0, () => setIdle(true));
+    play("clap", (ms * 0.7) / 1000);
+  };
+  const pull = (from = 0) => {
+    const text = q.trim();
+    if (text) run(text); else setAsked(false);
+    swing(from);
+  };
+  const again = () => { shut(90); later(380, () => input.current?.focus({ preventScroll: true })); };
+
+  const knobDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (open) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    grip.current = { y: e.clientY, a: 0, moved: false };
+    setIdle(false);
+    door.current!.style.transform = rot(0);
+  };
+  const knobMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const g = grip.current; if (!g) return;
+    const dy = e.clientY - g.y;
+    if (Math.abs(dy) > 4) g.moved = true;
+    g.a = Math.min(60, Math.max(0, dy * 0.42));
+    door.current!.style.transform = rot(g.a);
+    if (g.a >= FALL) { grip.current = null; e.currentTarget.releasePointerCapture(e.pointerId); pull(g.a); }
+  };
+  const knobUp = () => {
+    const g = grip.current; if (!g) return;
+    grip.current = null;
+    if (!g.moved) pull(0);
+    else shut(g.a, 220);
+  };
+
+  // Slide the ring to a day, so the years close one by one on the way.
   const go = (target: number) => {
     cancelAnimationFrame(anim.current);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setDay(target);
+    if (still()) return setDay(target);
     const from = day, t0 = performance.now();
     const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / 280), e = 1 - (1 - k) ** 3;
+      const k = Math.min(1, (now - t0) / 320), e = 1 - (1 - k) ** 3;
       setDay(Math.round(from + (target - from) * e));
       if (k < 1) anim.current = requestAnimationFrame(step);
     };
     anim.current = requestAnimationFrame(step);
   };
   const drag = (d: number) => { cancelAnimationFrame(anim.current); setDay(d); };
+  const answer = (yes: boolean) => { setLived(yes); if (yes) play("paper"); };
+  const toggleSound = () => { const v = !sound; setSnd(v); setSound(v); };
 
-  const open = flagged.filter((y) => left(y.year) >= 0).map((y) => y.year);
-  const shut = flagged.filter((y) => left(y.year) < 0).map((y) => y.year);
-
-  return (
-    <div id="result" data-status={r.status}>
-      {example && <p className="tag">{t.exTag}</p>}
-      {!example && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${r.account}`}>{t.record}: {t.account.toLowerCase()} {r.account}</Out></p>}
-      <p className="addr">{r.address}</p>
-      <h2 className={"verdict " + r.status}>{t[r.status]}</h2>
-      {r.status === "grey" && <p className="note">{t.greyWhy}</p>}
-      <Head lang={lang} />
-      <ul className="rows">
-        {years.map((y) => {
-          const mine = y.verdict === "not_on_record";
-          const n = left(y.year);
-          const inner = (
-            <>
-              <span className="yr">{y.year}</span>
-              <span className="what">
-                {t.v[y.verdict]}
-                {mine && stamped && <span className="due">{t.lastDay}: {typedDate(lastNum(y.year), lang).line}. {n < 0 ? t.closed : `${n} ${t.days}`}</span>}
-              </span>
-              <Box kind={y.verdict === "on_record" ? "marked" : mine ? "missing" : "blank"} />
-            </>
-          );
-          return (
-            <li key={y.year} className={mine && stamped && n < 0 ? "shut" : undefined}>
-              {mine && stamped ? <button type="button" className="row" onClick={() => go(lastNum(y.year))}>{inner}</button> : <div className="row">{inner}</div>}
-            </li>
-          );
-        })}
-      </ul>
-      {r.estate && <p className="note">{t.estate} <Out href="https://www.dallascad.org/Forms/Exemptions.pdf">dallascad.org</Out></p>}
-
-      {flagged.length > 0 && lived === null && (
-        <div className="ask">
-          {example && <p className="pre">{t.exAsk}</p>}
-          <p>{t.ask} ({flagged.map((y) => y.year).join(", ")})</p>
-          <div className="pair">
-            <button type="button" className="act" onClick={() => setLived(true)}>{example ? t.exYes : t.yes}</button>
-            {!example && <button type="button" className="plain" onClick={() => setLived(false)}>{t.no}</button>}
-          </div>
-        </div>
-      )}
-      {lived === false && <p className="note" role="status">{t.noAns}</p>}
-
-      {stamped && (
-        <div className="claim">
-          <Dater min={today} max={max} day={day} setDay={drag} marks={flagged.map((y) => ({ year: y.year, day: lastNum(y.year) }))} lang={lang} />
-          <p className="said" aria-live="polite">
-            {t.filedOn(longDate(day, lang))} {open.length ? `${t.open}: ${open.join(", ")}.` : t.noneOpen}{shut.length > 0 && ` ${t.shut}: ${shut.join(", ")}.`}
-            {day !== today && <> <button type="button" className="link" onClick={() => go(today)}>{t.today}</button></>}
-          </p>
-          <p className="fine">{t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
-          <p className="note">{t.idAsk}</p>
-          {example ? <p className="note held">{t.exForm}</p> : <a className="act" href={`/api/form?a=${r.account}&lived=yes&lang=${lang}`}>{t.form}</a>}
-          <p className="fine">{t.formNote}</p>
-          <details>
-            <summary>{t.moreValue}</summary>
-            {flagged.map((y) => (
-              <p key={y.year} className="fine">
-                <b>{y.year}</b>:{" "}
-                {y.schoolValue != null && <>{money(y.schoolValue)} {t.value} (<Out href={SOURCES.school.url}>{SOURCES.school.label}</Out>, <Out href={SOURCES.roll.url}>{SOURCES.roll.label}</Out>). </>}
-                {y.dollars != null ? money(y.dollars) : t.noRate}
-              </p>
-            ))}
-          </details>
-        </div>
-      )}
-    </div>
+  const oldest = openYears[0];
+  const flagBody = (
+    <span className="arm">
+      <span className="head">{flagUp && <span className="fcount"><b>{left(oldest)}</b><i>{t.flagDays}</i></span>}</span>
+    </span>
   );
-}
-
-export default function Page() {
-  const [lang, setLang] = useState<Lang>("en");
-  const [q, setQ] = useState("");
-  const [data, setData] = useState<Data | null>(null);
-  const [asked, setAsked] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [today, setToday] = useState(todayNum);
-  const t = TEXT[lang];
-  const run = async (query: string, typed = true) => {
-    const r = await fetch("/api/search?q=" + encodeURIComponent(query));
-    const d: Data = await r.json();
-    setData(d); setAsked(typed); setPicked(d.results.length === 1 ? d.results[0].account : null);
-    // On a phone the file sits below the box, so bring it up once there is something in it.
-    if (typed && query && window.innerWidth < 900) requestAnimationFrame(() => document.getElementById("file")?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
-  };
-  useEffect(() => { setToday(localToday()); run("", false); }, []);
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-
-  // Before a lookup, and when no county file is loaded, the sheet holds the made-up sample.
-  const results = asked && data?.connected ? data.results : [];
-  const sample = !asked || !data?.connected;
-  const found = sample ? SAMPLE : results.find((r) => r.account === picked) ?? null;
-  const openYear = YEARS.find((y) => lastNum(y) >= today);
-  const by = data?.count?.byYear;
-  const built = data?.count?.built ? new Intl.DateTimeFormat(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago" }).format(new Date(data.count.built)) : null;
-  const openHow = () => { (document.getElementById("how") as HTMLDetailsElement).open = true; };
+  const flagLabel = flagUp ? t.flagUp(left(oldest), oldest) + (real ? ". " + t.form : "") : t.flagDown;
 
   return (
     <>
-      <main className="sheet">
+      <main className="wall" ref={wall} data-open={open} data-status={found?.status}>
         <header className="top">
-          <span className="brand">{t.title}</span>
-          <span className="lang">
-            <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
-            <button type="button" lang="es" aria-pressed={lang === "es"} onClick={() => setLang("es")}>Español</button>
-          </span>
+          <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
+          <button type="button" lang="es" aria-pressed={lang === "es"} onClick={() => setLang("es")}>Español</button>
+          <button type="button" className="snd" aria-pressed={sound} onClick={toggleSound}>{sound ? t.soundOn : t.soundOff}</button>
         </header>
 
-        <div className="cols">
-          <div className="left">
-            <h1>{t.headline}</h1>
-            {by && <p className="why">{t.whyA} <a href="#how" onClick={openHow}>{t.whyNum(num(by["2025"]))}</a> {t.whyB} {t.whyC} <Out href={NBC}>{t.whyEst}</Out> {t.whyD}</p>}
-            {openYear && <p className="deadline">{t.deadline(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.late.url}>{SOURCES.late.label}</Out></p>}
-            <p className="lead">{t.lead}</p>
-            <form id="lookup" onSubmit={(e) => { e.preventDefault(); run(q); }}>
-              <input id="address" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.placeholder} maxLength={120} aria-label={t.inputLabel} autoComplete="street-address" enterKeyHint="search" />
-              <button className={asked && found?.status === "amber" ? "act quiet" : "act"}>{t.go}</button>
-            </form>
+        <div className="stage">
+          {/* The flag: one steel bar on one pivot, screwed into a mortar joint. Up only when something has to go out. */}
+          {flagUp && real
+            ? <a className="flag up" href={`/api/form?a=${found!.account}&lived=yes&lang=${lang}`} aria-label={flagLabel}>{flagBody}</a>
+            : <div className={flagUp ? "flag up" : "flag"} role="img" aria-label={flagLabel}>{flagBody}</div>}
+
+          <div className="frame">
+            <div className="inside" id="file" ref={file} tabIndex={-1} inert={!open} aria-live="polite">
+              <span className="peek" aria-hidden="true" />
+              <svg className="depth" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path className="floor" d="M0 100 L35 56.6 L65 56.6 L100 100 Z" />
+                <path d="M0 100 L35 56.6 L65 56.6 L100 100" />
+              </svg>
+
+              <div className="back" id="result" data-status={found?.status}>
+                <button type="button" className="again" onClick={again}>{t.another}</button>
+                {busy && !found && <p className="wallnote" role="status">{t.looking}</p>}
+                {!busy && asked && data?.connected && results.length === 0 && <p className="wallnote" role="status">{t.none}</p>}
+                {results.length > 1 && !found && (
+                  <div className="pick">
+                    <p>{results.length} {t.pick}</p>
+                    <ul>{results.map((r) => <li key={r.account}><button type="button" onClick={() => { setPicked(r.account); fresh(); }}>{r.address}</button></li>)}</ul>
+                  </div>
+                )}
+                {found && (
+                  <>
+                    {sample && <p className="tag">{t.exTag}</p>}
+                    <p className="addr">{found.address}</p>
+                    {!sample && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${found.account}`}>{t.record}: {t.account.toLowerCase()} {found.account}</Out></p>}
+                    {results.length > 1 && <p className="acct"><button type="button" className="link" onClick={() => { setPicked(null); fresh(); }}>{t.change} ({results.length})</button></p>}
+                    {emptyBox ? <h2 className="verdict painted">{t.mailedAway}</h2> : <h2 className="verdict">{t[found.status]}</h2>}
+                    {emptyBox && <ul className="plain-years">{years.map((y) => <li key={y.year}><b>{y.year}</b> {t.v[y.verdict]}</li>)}</ul>}
+                  </>
+                )}
+              </div>
+
+              {found && !emptyBox && (
+                <ul className={`mail ${mail}${held ? " held" : ""}`}>
+                  {years.map((y, i) => {
+                    const mine = y.verdict === "not_on_record";
+                    const n = left(y.year);
+                    const gone = mine && stamped && n < 0;
+                    const isFront = front === y.year;
+                    const depth = 0.45 + 0.55 * Math.min(1, Math.max(0, n / span));
+                    const s = isFront ? 1 : gone ? 0.3 : 0.82 * depth;
+                    const z = isFront ? 50 : Math.round(s * 40);
+                    return (
+                      <li key={y.year} className={"env" + (gone ? " gone" : "") + (isFront ? " front" : "") + (mine ? " mine" : "")} style={{ "--s": s, "--dx": isFront ? 0 : SIDE[i] ?? 0, "--i": years.length - 1 - i, zIndex: z } as React.CSSProperties}>
+                        <button type="button" aria-pressed={isFront} aria-label={`${y.year}. ${t.v[y.verdict]}${mine && stamped ? `. ${t.lastDay}: ${longDate(lastNum(y.year), lang)}. ${n < 0 ? t.closed : `${n} ${t.days}`}` : ""}`} onClick={() => setFront(isFront ? null : y.year)}>
+                          <span className="yr">{y.year}</span>
+                          <Box kind={y.verdict === "on_record" ? "marked" : mine ? "missing" : "blank"} />
+                          <span className="window">{t.v[y.verdict]}</span>
+                          {mine && stamped && <span className="due">{gone ? t.closed : <>{t.lastDay}: {typedDate(lastNum(y.year), lang).line}. {n} {t.days}</>}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {stamped && (real
+                ? <a className="reply" href={`/api/form?a=${found!.account}&lived=yes&lang=${lang}`}><small>{t.replyTo}</small>{t.form}</a>
+                : <p className="reply held"><small>{t.replyTo}</small>{t.exForm}</p>)}
+            </div>
+
+            <div className={idle ? "door idle" : "door"} ref={door}>
+              <form id="lookup" className="face" inert={open} onSubmit={(e) => { e.preventDefault(); if (!open) pull(0); }}>
+                <h1>{t.headline.split(/(?<=\.) /).map((line) => <span key={line}>{line} </span>)}</h1>
+                <input id="address" ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.sampleNum} maxLength={120} aria-label={t.inputLabel} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />
+                <p className="tag">{t.tagShort}</p>
+                <span className="pullrow">
+                  <button type="button" className="knob" aria-label={t.pullLabel} onPointerDown={knobDown} onPointerMove={knobMove} onPointerUp={knobUp} onPointerCancel={knobUp} onClick={(e) => { if (e.detail === 0 && !open) pull(0); }} />
+                  <span aria-hidden="true">{t.pull}</span>
+                </span>
+              </form>
+              <span className="face rear" aria-hidden="true" />
+            </div>
           </div>
 
-          <section className="file" id="file" aria-live="polite">
-            {asked && data?.connected && results.length === 0 && <p className="note" role="status">{t.none}</p>}
-            {results.length > 1 && !found && (
-              <div className="pick">
-                <p className="note">{results.length} {t.pick}</p>
-                <ul>{results.map((r) => <li key={r.account}><button type="button" onClick={() => setPicked(r.account)}>{r.address}</button></li>)}</ul>
+          <aside className="plate" id="count">
+            {by ? <p>{t.plateOurs} <a href="#how" onClick={openHow}>{t.plateHomes(num(by["2025"]))}</a> {t.plateTheirs} <Out href={NBC}>{t.plateEst}</Out></p> : data && !data.connected ? <p>{t.noData}</p> : null}
+            {openYear && <p>{t.closes(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.late.url}>{SOURCES.late.label}</Out></p>}
+          </aside>
+
+          {/* The fallen door is the sill: the January 1 question, then the day ruler. */}
+          <div className={mail === "out" ? "sill" : "sill on"} inert={!open}>
+            {found && flagged.length > 0 && lived === null && (
+              <div className="ask">
+                <p>{t.ask} ({flagged.map((y) => y.year).join(", ")})</p>
+                <div className="pair">
+                  <button type="button" className="act" onClick={() => answer(true)}>{sample ? t.exYes : t.yes}</button>
+                  {!sample && <button type="button" className="quiet" onClick={() => answer(false)}>{t.no}</button>}
+                </div>
               </div>
             )}
-            {results.length > 1 && found && <p className="fine"><button type="button" className="link ink" onClick={() => setPicked(null)}>{t.change} ({results.length})</button></p>}
-            {found ? <Found key={found.account} r={found} lang={lang} today={today} example={sample} /> : results.length > 1 ? null : <Resting lang={lang} today={today} />}
-          </section>
+            {lived === false && <p className="sillnote" role="status">{t.noAns}</p>}
+            {found && flagged.length === 0 && found.status === "grey" && <p className="sillnote">{t.greyWhy}</p>}
+            {stamped && (
+              <>
+                <Ruler min={today} max={max} day={day} setDay={drag} onGrab={setHeld} marks={flagged.map((y) => ({ year: y.year, day: lastNum(y.year) }))} lang={lang} />
+                <p className="said" aria-live="polite">
+                  {openYears.length ? `${t.open}: ${openYears.join(", ")}.` : t.noneOpen}{shutYears.length > 0 && ` ${t.shut}: ${shutYears.join(", ")}.`}
+                  {day !== today && <> <button type="button" className="link" onClick={() => go(today)}>{t.today}</button></>}
+                </p>
+              </>
+            )}
+          </div>
         </div>
-
-        <footer className="county" id="count">
-          {by && <p className="count">{t.countMore(num(by["2026"]), num(by["2024"]))}</p>}
-          {data && <p className="state" role="status">{data.connected ? <>{built && <><Out href={SOURCES.roll.url}>{t.source(built)}</Out> </>}{t.notConnected}</> : t.noData}</p>}
-        </footer>
       </main>
 
       <section className="below">
+        {found && stamped && (
+          <div className="notes">
+            <h2>{t.before}</h2>
+            <p>{t.idAsk}</p>
+            <p>{t.formNote}</p>
+            <p>{t.filedOn(longDate(day, lang))} {t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
+            <details>
+              <summary>{t.moreValue}</summary>
+              {flagged.map((y) => (
+                <p key={y.year}>
+                  <b>{y.year}</b>:{" "}
+                  {y.schoolValue != null && <>{money(y.schoolValue)} {t.value} (<Out href={SOURCES.school.url}>{SOURCES.school.label}</Out>, <Out href={SOURCES.roll.url}>{SOURCES.roll.label}</Out>). </>}
+                  {y.dollars != null ? money(y.dollars) : t.noRate}
+                </p>
+              ))}
+            </details>
+          </div>
+        )}
+        {open && found?.estate && <p className="notes">{t.estate} <Out href="https://www.dallascad.org/Forms/Exemptions.pdf">dallascad.org</Out></p>}
+        <p className="lead">{t.lead}</p>
+        {by && <p className="count">{t.whyA} {t.whyNum(num(by["2025"]))} {t.whyB} {t.countMore(num(by["2026"]), num(by["2024"]))}</p>}
+        {data && <p className="state" role="status">{data.connected ? <>{built && <><Out href={SOURCES.roll.url}>{t.source(built)}</Out> </>}{t.notConnected}</> : t.noData}</p>}
         <details id="how">
           <summary>{t.howCount}</summary>
           <p>{t.countRule}</p>

@@ -1,157 +1,204 @@
-/* One account's file on a manila sheet. County facts are black type. What Not Filed says or does is blue. */
+/* The brick mailbox column at the curb, front on. Brick red, cream, cast-iron black. Turquoise marks only what has to leave the house. */
 :root {
-  --paper: #E0C48C;
-  --ink: #1E1A14;
-  --blue: #1B3FA6;
-  --type: "Courier Prime", "Courier New", monospace;
-  --text: "Public Sans Variable", "Public Sans", system-ui, sans-serif;
-  color-scheme: light;
-}
-/* The same sheet at night: the manila becomes the type, and the counter ink goes lighter so it still reads. */
-@media (prefers-color-scheme: dark) {
-  :root { --paper: #15120D; --ink: #E0C48C; --blue: #9DB2FF; color-scheme: dark; }
+  --brick: #A6452C;
+  --cream: #F3E7CF;
+  --ink: #16120E;
+  --send: #1CC6BC;
+  --show: "Bowlby One", "Arial Black", sans-serif;
+  --text: "Atkinson Hyperlegible", system-ui, sans-serif;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.45 var(--text); }
+html { -webkit-text-size-adjust: 100%; background: var(--ink); }
+body { margin: 0; background: var(--ink); color: var(--cream); font: 400 16px/1.4 var(--text); }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-p { margin: 0; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+p, h1, h2 { margin: 0; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
 
-.sheet { max-width: 1280px; margin: 0 auto; padding: 6px 20px 20px; min-height: 100svh; display: flex; flex-direction: column; }
-.top { display: flex; justify-content: space-between; align-items: center; }
-.brand { font: 700 16px var(--type); }
-.lang { display: flex; gap: 16px; }
-.lang button { appearance: none; background: none; border: 0; padding: 0; min-height: 44px; color: var(--ink); font: 400 15px var(--text); cursor: pointer; }
-.lang button[aria-pressed="true"] { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+/* The wall. One brick is 84 by 24 with a thin mortar line. */
+.wall {
+  --V: clamp(700px, 100svh, 960px);
+  --W: min(100vw - 28px, 470px);
+  --top: calc(var(--V) * 0.12);
+  --H: calc(var(--V) * 0.68);
+  --sill: calc(var(--V) * 0.2);
+  --far: calc(var(--V) * 2.992); /* eye distance that makes the fallen door exactly as tall as the sill */
+  --arch: calc(var(--W) * 0.3);
+  --run: calc(var(--H) * 0.62);
+  position: relative; min-height: max(100svh, var(--V)); overflow: clip;
+  background: var(--brick) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='48'%3E%3Cpath d='M0 .5H84M0 24.5H84M.5 0V24M42.5 24V48' stroke='%23F3E7CF' stroke-opacity='.5' fill='none'/%3E%3C/svg%3E");
+  border-bottom: 5px solid var(--cream); /* the curb */
+}
+.top { position: absolute; z-index: 8; top: 4px; right: 76px; display: flex; background: var(--brick); }
+.top button { appearance: none; min-height: 44px; padding: 0 7px; border: 0; background: none; font: 700 15px var(--text); color: var(--cream); cursor: pointer; }
+.top button[lang][aria-pressed="true"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 
-h1 { margin: 10px 0 12px; font: 700 29px/1.08 var(--type); letter-spacing: -0.035em; text-wrap: balance; }
-.why { max-width: 34em; }
-.why a, .acct a, .state a, .deadline a { padding: 12px 0; }
-.deadline { margin: 14px 0; padding: 10px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); font: 700 19px/1.25 var(--type); letter-spacing: -0.02em; }
-.deadline a { display: inline-block; padding: 13px 0; margin: -7px 0 -13px; font: 400 13px var(--text); letter-spacing: 0; }
-.lead { max-width: 34em; }
+.stage { position: relative; width: var(--W); margin: 0 auto; padding-top: var(--top); }
+.frame { position: relative; z-index: 2; height: var(--H); perspective: var(--far); perspective-origin: 50% 0; border-radius: 50% 50% 0 0 / var(--arch) var(--arch) 0 0; background: var(--ink); }
+.inside { position: absolute; inset: 0; z-index: 0; isolation: isolate; overflow: hidden; border-radius: inherit; outline: 0; }
 
-#lookup { display: grid; gap: 10px; margin-top: 18px; }
-#address { width: 100%; height: 56px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font: 400 18px var(--type); }
-#address::placeholder { color: var(--ink); opacity: 0.5; }
-#address:focus-visible { outline-offset: 0; }
+/* The door: hinged along its bottom edge, falls toward you. */
+.door { position: absolute; inset: 0; z-index: 3; transform-origin: 50% 100%; transform-style: preserve-3d; will-change: transform; }
+.face { position: absolute; inset: 0; margin: 0; border-radius: 50% 50% 0 0 / var(--arch) var(--arch) 0 0; background: var(--ink); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.face.rear { transform: rotateY(180deg); }
+#lookup { display: flex; flex-direction: column; align-items: stretch; padding: calc(var(--arch) * 0.74) 20px 22px; }
+#lookup::before { content: ""; position: absolute; inset: 7px; border: 1.5px solid var(--cream); border-radius: inherit; opacity: 0.45; pointer-events: none; }
+h1 { font: 400 calc(var(--W) / 10) / 1.07 var(--show); }
+h1 span { display: block; text-wrap: balance; }
+#address { flex: none; width: 100%; height: 56px; margin-top: auto; padding: 0 12px; border: 2px solid var(--cream); border-radius: 0; background: transparent; color: var(--cream); font: 400 21px var(--show); letter-spacing: 0.05em; text-transform: uppercase; }
+#address::placeholder { color: var(--cream); opacity: 0.92; }
+#address:focus-visible { outline-offset: 2px; }
+.tag { margin-top: 8px; font-size: 13.5px; line-height: 1.3; }
+.pullrow { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: auto; font: 400 22px var(--show); }
+.knob { appearance: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--cream); cursor: grab; touch-action: none; transition: transform 120ms ease-out; }
+.knob:active { cursor: grabbing; transform: scale(0.94); }
+.knob:focus-visible { outline-offset: 5px; }
 
-.act { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 8px 22px; border: 2px solid var(--blue); border-radius: 0; background: var(--blue); color: var(--paper); font: 600 17px/1.2 var(--text); text-align: center; text-decoration: none; cursor: pointer; transition: transform 120ms ease-out; }
-.act.quiet { background: transparent; color: var(--blue); }
-.plain { min-height: 56px; padding: 8px 22px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font: 400 17px var(--text); cursor: pointer; transition: transform 120ms ease-out; }
-.act:active, .plain:active { transform: scale(0.97); }
-.act:focus-visible { outline-color: var(--ink); }
-.link { appearance: none; background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.link.ink { color: var(--ink); font-weight: 400; }
+/* Alive before anyone touches it: every 4 seconds the door tips open and claps back. */
+.door.idle { animation: rattle 4s linear infinite; }
+@keyframes rattle {
+  0%, 86% { transform: rotateX(0deg); animation-timing-function: ease-out; }
+  90%, 93% { transform: rotateX(-10deg); animation-timing-function: ease-in; }
+  95.5% { transform: rotateX(0deg); animation-timing-function: ease-out; }
+  96.6% { transform: rotateX(-2.5deg); animation-timing-function: ease-in; }
+  97.6% { transform: rotateX(0deg); animation-timing-function: ease-out; }
+  98.3% { transform: rotateX(-1deg); animation-timing-function: ease-in; }
+  99%, 100% { transform: rotateX(0deg); }
+}
+.peek { position: absolute; z-index: 70; left: 57%; top: 2px; width: 54px; height: 40px; background: var(--cream); transform: rotate(9deg); }
+.wall[data-open="true"] .peek { display: none; }
 
-/* The file: typed rows, one per tax year. */
-.file { margin-top: 26px; scroll-margin-top: 12px; }
-.cols-head { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font: 400 12px var(--type); text-transform: uppercase; letter-spacing: 0.06em; }
-.rows { list-style: none; margin: 0; padding: 0; }
-.rows li { position: relative; border-bottom: 1px solid var(--ink); }
-.row { display: grid; grid-template-columns: 62px 1fr 24px; gap: 10px; align-items: start; width: 100%; min-height: 58px; padding: 15px 0 13px; border: 0; border-radius: 0; background: none; color: var(--ink); text-align: left; font: inherit; }
-button.row { cursor: pointer; }
-.yr { font: 700 24px/1 var(--type); }
-.what { min-width: 0; font: 400 15px/1.3 var(--type); padding-top: 3px; }
-.what.wait { opacity: 0.5; }
-.tag { margin-bottom: 12px; padding: 7px 10px; border: 1px dashed var(--ink); font-size: 14px; }
-.pre { font-weight: 400 !important; margin-bottom: 4px; }
-.held { padding: 14px; border: 1px dashed var(--ink); }
-.dots { display: block; overflow: hidden; white-space: nowrap; }
-.due { display: block; margin-top: 6px; font-weight: 700; }
-.box { width: 24px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.box.missing { stroke: var(--blue); stroke-width: 2.5; }
-.box path { stroke-width: 2; }
-.rows li.shut::after { content: ""; position: absolute; left: 0; right: 34px; top: 27px; border-top: 2px solid var(--ink); transform-origin: left; animation: rule 220ms ease-out; pointer-events: none; }
-@keyframes rule { from { transform: scaleX(0); } }
+/* Inside the box, drawn in one-point perspective. */
+.depth { position: absolute; inset: 0; width: 100%; height: 100%; }
+.depth .floor { fill: #221B15; stroke: none; }
+.depth path { fill: none; stroke: var(--cream); stroke-opacity: 0.3; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.back { position: absolute; z-index: 45; top: 0; left: 0; right: 0; padding: 6px 13% 0; text-align: center; }
+.again { appearance: none; min-height: 44px; padding: 0 8px; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.back .tag { margin: 0 0 8px; padding: 5px 8px; border: 1px dashed var(--cream); }
+.addr { font: 400 20px/1.12 var(--show); letter-spacing: 0.03em; text-wrap: balance; }
+.acct { font-size: 13.5px; }
+.acct a, .acct .link { display: inline-block; padding: 10px 0; }
+.verdict { margin-top: 4px; font: 700 17px/1.25 var(--text); text-wrap: balance; }
+.verdict.painted { margin-top: 12px; font: 400 21px/1.15 var(--show); }
+.plain-years { list-style: none; margin: 16px 0 0; padding: 0; font-size: 14px; }
+.plain-years li { margin-top: 4px; }
+.wallnote { margin-top: 18px; font: 400 19px/1.2 var(--show); text-wrap: balance; }
+.pick p { font-weight: 700; }
+.pick ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.pick button { width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: none; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link { appearance: none; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-.acct { font: 400 14px var(--type); }
-.addr { margin-top: 2px; font: 700 19px/1.2 var(--type); }
-.verdict { margin: 8px 0 16px; font: 600 21px/1.2 var(--text); text-wrap: balance; }
-.verdict.amber { color: var(--blue); }
-.note { margin: 12px 0; }
-.fine { margin: 10px 0; font-size: 14px; }
+/* One window envelope per tax year. Scale and height on the floor come from days left, nothing else. */
+.mail { list-style: none; position: absolute; inset: 0; margin: 0; padding: 0; pointer-events: none; }
+.env {
+  position: absolute; left: 2.5%; width: 95%; aspect-ratio: 2.3; bottom: 62%; transform-origin: 50% 100%; pointer-events: auto;
+  font-size: calc(var(--W) / 22);
+  transform: translate(calc(var(--dx) * var(--W)), calc(var(--s) * var(--run) + var(--lift, 0px))) scale(var(--s)) rotate(var(--tilt, 0deg));
+  transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms linear;
+}
+.mail.out .env { --s: 0.2 !important; opacity: 0; }
+.mail.out, .wall[data-open="false"] .back { visibility: hidden; transition: visibility 0s 360ms; }
+.mail.coming .env { transition-delay: calc(var(--i) * 140ms); }
+.mail.held .env { transition-duration: 70ms; }
+.env.front { --lift: calc(var(--H) * -0.125); }
+.env.gone { --lift: calc(var(--H) * 0.06); --tilt: -7deg; opacity: 0.6; }
+.env button { appearance: none; display: grid; grid-template: "yr box" auto "win win" 1fr "due due" auto / 1fr auto; gap: 0.2em 0.5em; width: 100%; height: 100%; padding: 0.5em 0.7em 0.55em; border: 0; border-radius: 0; background: var(--cream); color: var(--ink); text-align: left; cursor: pointer; }
+.env button:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+.yr { grid-area: yr; position: relative; justify-self: start; font: 400 2.75em/0.95 var(--show); }
+.env.gone .yr::after { content: ""; position: absolute; left: -4%; right: -4%; top: 46%; border-top: 0.11em solid var(--ink); }
+.box { grid-area: box; width: 2.1em; height: 2.1em; fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.box.missing { stroke: var(--send); stroke-width: 3.5; }
+.box path { stroke-width: 2.5; }
+.window { grid-area: win; align-self: start; padding: 0.3em 0.55em; border: 1.5px solid var(--ink); border-radius: 0.35em; font: 400 0.95em/1.25 var(--text); }
+.due { grid-area: due; font: 700 0.84em/1.15 var(--text); }
+.env.gone .due { font: 400 1.3em/1 var(--show); }
 
-.ask { margin-top: 18px; }
-.ask p { font-weight: 600; }
-.pair { display: grid; gap: 10px; margin-top: 12px; }
+/* The reply: the one thing that leaves the house. */
+.reply { position: absolute; z-index: 60; left: 6%; right: 6%; bottom: 6px; display: flex; flex-direction: column; justify-content: center; min-height: 50px; margin: 0; padding: 5px 14px; background: var(--send); color: var(--ink); font: 700 16px/1.2 var(--text); text-decoration: none; animation: rise 400ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.reply small { font: 400 12.5px/1.2 var(--text); }
+.reply.held { font-size: 13.5px; }
+a.reply { text-decoration: underline; text-underline-offset: 3px; }
+a.reply:focus-visible, .act:focus-visible { outline-color: var(--cream); }
+@keyframes rise { from { transform: translateY(130px); } }
 
-.pick ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
-.pick li { border-bottom: 1px solid var(--ink); }
-.pick button { width: 100%; min-height: 50px; padding: 8px 0; border: 0; background: none; color: var(--ink); font: 400 16px var(--type); text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* The flag: a steel bar on one pivot in a mortar joint. Down it lies along the joint. Up it carries the days left. */
+.flag { position: absolute; z-index: 7; left: calc(100% - 10px); top: calc(var(--top) - 22px); width: 0; height: 0; }
+.flag::before { content: ""; position: absolute; left: -5px; top: -15px; width: 10px; height: 30px; background: var(--ink); }
+.arm { position: absolute; right: -8px; top: -8px; width: 84px; height: 16px; background: var(--send); transform-origin: calc(100% - 8px) 50%; transition: transform 240ms ease-in; }
+.head { position: absolute; left: 0; top: 0; width: 42px; height: 54px; display: grid; place-items: center; background: var(--send); transform: scaleY(0.297); transform-origin: 50% 0; transition: transform 200ms ease-out; }
+.flag.up .head { transform: none; }
+.flag.up .arm { transform: rotate(90deg); animation: raise 420ms; }
+@keyframes raise { 0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); } 71% { transform: rotate(102deg); animation-timing-function: ease-in-out; } 100% { transform: rotate(90deg); } }
+.fcount { display: grid; justify-items: center; transform: rotate(-90deg); color: var(--ink); line-height: 1; }
+.fcount b { font: 400 19px/1 var(--show); }
+.fcount i { font: 700 10.5px/1.1 var(--text); font-style: normal; }
+a.flag:focus-visible { outline: 0; }
+a.flag:focus-visible .arm { outline: 2px solid var(--cream); outline-offset: 2px; }
 
-/* The dater. */
-.claim { margin-top: 10px; }
-.claim .act { margin-top: 14px; }
-.dater { position: relative; user-select: none; -webkit-user-select: none; }
-.dater .rule { position: absolute; left: 0; top: 0; pointer-events: none; }
-.ink { stroke: var(--ink); }
-.ink-blue { stroke: var(--blue); }
-.fill-blue { fill: var(--blue); }
-.mark { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
-.mark.shut { fill: var(--ink); }
-.mark-label { font: 700 14px var(--type); fill: var(--ink); }
-.mark-label.shut { text-decoration: line-through; }
-.mark-date { font: 400 11px var(--type); fill: var(--ink); }
-.rule-cap { font: 400 12px var(--type); letter-spacing: 0.06em; text-transform: uppercase; fill: var(--ink); }
-.rest-rule { margin-top: 22px; }
-.stamp { position: absolute; left: 0; top: 0; width: 116px; height: 116px; touch-action: none; cursor: grab; animation: press 180ms ease-out; }
-.stamp:active { cursor: grabbing; }
-.stamp svg { display: block; }
-.ring { fill: var(--paper); stroke: var(--blue); stroke-width: 3; }
-.ring-text { font: 700 10.5px var(--type); letter-spacing: 0.08em; fill: var(--blue); }
-.ring-text.low { font-size: 9.5px; letter-spacing: 0.05em; }
-.ring-text.small { font-size: 8.5px; letter-spacing: 0.04em; }
-.ring-date { font: 700 21px var(--type); fill: var(--blue); }
-.ring-year { font: 700 13px var(--type); letter-spacing: 0.12em; fill: var(--blue); }
-@keyframes press { from { opacity: 0; scale: 1.14; } }
-.track { position: absolute; left: 0; right: 0; top: 122px; height: 74px; touch-action: none; cursor: pointer; }
-.said { font-weight: 600; }
+/* The cast plate in the brick. */
+.plate { position: relative; z-index: 1; margin: 14px 0 12px; padding: 8px 12px; background: var(--ink); font-size: 14.5px; line-height: 1.6; }
+.plate a { display: inline-block; padding: 10px 0; margin: -10px 0; }
 
-details { border-top: 1px solid var(--ink); }
-details summary { padding: 13px 0; font-weight: 600; cursor: pointer; }
-details p, details li { font-size: 15px; margin: 0 0 10px; }
-details ul { margin: 0 0 12px; padding-left: 18px; }
-.claim details { margin-top: 16px; border-bottom: 1px solid var(--ink); }
+/* The sill: the fallen door. The January 1 question, then the day ruler. */
+.sill { position: absolute; z-index: 5; left: 0; right: 0; top: calc(var(--top) + var(--H)); height: var(--sill); padding: 10px 6px 0; opacity: 0; visibility: hidden; transition: opacity 180ms linear, visibility 0s 180ms; }
+.sill.on { opacity: 1; visibility: visible; transition-delay: 240ms, 0s; }
+.ask p { font: 700 14.5px/1.3 var(--text); text-wrap: balance; }
+.pair { display: flex; gap: 8px; margin-top: 10px; }
+.act { appearance: none; min-height: 46px; padding: 0 16px; border: 0; border-radius: 0; background: var(--send); color: var(--ink); font: 700 15.5px var(--text); white-space: nowrap; cursor: pointer; transition: transform 120ms ease-out; }
+.quiet { appearance: none; min-height: 46px; padding: 0 18px; border: 1.5px solid var(--cream); border-radius: 0; background: none; font: 400 15.5px var(--text); cursor: pointer; transition: transform 120ms ease-out; }
+.act:active, .quiet:active { transform: scale(0.97); }
+.sillnote { font-size: 14.5px; }
+.ruler { position: relative; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.ruler svg { display: block; }
+.r-line { stroke: var(--cream); stroke-width: 1.2; }
+.r-year { font: 700 12.5px var(--text); fill: var(--cream); }
+.r-date { font: 400 10.5px var(--text); fill: var(--cream); }
+.r-mark.gone .r-year { text-decoration: line-through; }
+.ring { position: absolute; left: 0; top: 4px; display: grid; place-content: center; justify-items: center; width: 60px; height: 60px; border: 2.5px solid var(--cream); border-radius: 50%; background: var(--ink); line-height: 1.05; pointer-events: none; }
+.ring b { font: 700 11.5px var(--text); }
+.ring span { font: 400 11px var(--text); }
+.said { margin-top: 2px; font-size: 13.5px; }
+.said .link { min-height: 24px; padding: 4px 0; font-weight: 700; }
 
-.county { margin-top: auto; padding-top: 30px; }
-.county .count { padding-top: 12px; border-top: 1px solid var(--ink); font: 400 14px/1.4 var(--type); }
-.links { list-style: none; padding: 0; }
-.links a { display: block; padding: 12px 0; }
-details .links, details .links li { margin: 0; }
-.state { margin-top: 8px; font-size: 13px; }
-.below { max-width: 1280px; margin: 0 auto; padding: 0 20px 40px; }
-.below details:last-child { border-bottom: 1px solid var(--ink); }
+/* Below the curb: the long explanations, folded. */
+.below { max-width: 44rem; margin: 0 auto; padding: 22px 20px 48px; font-size: 15px; }
+.below > p, .notes p { margin: 0 0 10px; }
+.notes { margin-bottom: 18px; }
+.notes h2 { margin-bottom: 8px; font: 400 20px/1.1 var(--show); }
+.below a { display: inline-block; padding: 11px 0; margin: -5px 0; }
+details { border-top: 1px solid rgb(243 231 207 / 0.45); }
+details summary { padding: 13px 0; font-weight: 700; cursor: pointer; }
+details p, details li { margin: 0 0 10px; }
+.below > details:last-child { border-bottom: 1px solid rgb(243 231 207 / 0.45); }
+.links { list-style: none; padding: 0; margin: 0 0 8px; }
+.links a { display: block; padding: 11px 0; }
+.state { font-size: 13.5px; }
 
-@media (min-width: 900px) {
-  .sheet { padding: 14px 48px 24px; }
-  .below { padding: 0 48px 56px; }
-  .cols { display: grid; grid-template-columns: 5fr 7fr; column-gap: 72px; align-items: start; margin-top: 28px; }
-  h1 { margin-top: 0; font-size: clamp(40px, 3.6vw, 50px); line-height: 1.04; }
-  .lead, .why { font-size: 18px; }
-  .deadline { font-size: 22px; margin: 18px 0; }
-  #address { font-size: 16px; }
-  #lookup { grid-template-columns: 1fr auto; margin-top: 26px; }
-  #lookup .act { width: auto; }
-  .file { margin-top: 8px; }
-  .cols-head { grid-template-columns: 124px 1fr auto; gap: 16px; font-size: 13px; }
-  .row { grid-template-columns: 124px 1fr 36px; gap: 16px; min-height: 104px; padding: 30px 0 26px; }
-  .yr { font-size: 44px; }
-  .what { font-size: 19px; padding-top: 9px; }
-  .box { width: 36px; height: 36px; margin-top: 3px; }
-  .rows li.shut::after { right: 52px; top: 53px; }
-  .left { position: sticky; top: 24px; }
-  .rest-rule { margin-top: 34px; }
+@media (max-width: 999px) {
+  /* On a phone the fallen door covers the plate. */
+  .wall[data-open="true"] .plate { visibility: hidden; transition: visibility 0s 500ms; }
+}
+@media (min-width: 1000px) {
+  .wall { --W: 470px; --top: calc(var(--V) * 0.08); --sill: calc(var(--V) * 0.23); --far: calc(var(--V) * 2.69); }
+  .top { right: 20px; top: 8px; gap: 10px; }
+  .plate { position: absolute; margin: 0; left: auto; right: calc(100% + 48px); top: calc(var(--top) + var(--H) * 0.56); width: 268px; padding: 12px 16px; font-size: 15px; }
+  .flag { left: calc(100% + 64px); top: calc(var(--top) + var(--H) * 0.44); transform: scale(-1.9, 1.9); }
+  .fcount { transform: rotate(-90deg) scaleX(-1); }
+  .ask p { font-size: 16px; }
+  .sill { padding-top: 14px; }
+  .back { padding-top: 10px; }
   .addr { font-size: 24px; }
-  .verdict { font-size: 24px; }
-  .pair { display: flex; }
-  .claim .act { width: auto; display: inline-flex; }
+  .verdict { font-size: 19px; }
+  h1 { font-size: calc(var(--W) / 11.2); }
+  .reply { font-size: 17px; }
+  .env { left: 10%; width: 80%; }
+  #lookup { padding-bottom: 18px; }
 }
 @media (hover: hover) {
-  button.row:hover .yr { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .env button:hover .yr { text-decoration: underline; text-decoration-thickness: 0.08em; text-underline-offset: 0.12em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stamp, .rows li.shut::after { animation: none; }
-  .act, .plain { transition: none; }
+  .door.idle, .reply, .flag.up .arm { animation: none; }
+  .env, .arm, .head, .sill, .knob, .act, .quiet { transition: none; }
 }
