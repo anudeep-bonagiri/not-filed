@@ -1,90 +1,232 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TEXT } from "@/lib/text";
-import { SOURCES } from "@/lib/law";
+import { SOURCES, daysLeft } from "@/lib/law";
+import { Dater } from "./dater";
+import { DAY, lastNum, localToday, longDate, todayNum, typedDate, type Lang } from "./dates";
 
-type Year = { year: number; verdict: keyof (typeof TEXT)["en"]["v"]; lastDay: string; daysLeft: number; schoolValue: number | null; dollars: number | null };
+type Verdict = keyof (typeof TEXT)["en"]["v"];
+type Year = { year: number; verdict: Verdict; lastDay: string; daysLeft: number; schoolValue: number | null; dollars: number | null };
 type Result = { account: string; address: string; isd: string; status: "amber" | "green" | "grey"; estate: boolean; years: Year[] };
-type Data = { connected: boolean; results: Result[]; count: { flagged2026: number; homes: number } | null };
+type Data = { connected: boolean; results: Result[]; count: { flagged2026: number; byYear: Record<string, number>; homes: number } | null };
 
-const COLOR = { amber: "#b45309", green: "#15803d", grey: "#57534e" };
-const BG = { amber: "#fef3c7", green: "#dcfce7", grey: "#e7e5e4" };
-const money = (n: number) => "$" + n.toLocaleString("en-US");
+const YEARS = [2024, 2025, 2026];
 const NBC = "https://www.nbcdfw.com/news/local/thousands-of-dallas-county-homeowners-may-be-missing-a-property-tax-break/4072463/";
+const money = (n: number) => "$" + n.toLocaleString("en-US");
+const num = (n: number) => n.toLocaleString("en-US");
+const Out = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 
-function Card({ r, lang }: { r: Result; lang: "en" | "es" }) {
-  const t = TEXT[lang];
-  const [lived, setLived] = useState<null | boolean>(null);
-  const flagged = r.years.filter((y) => y.verdict === "not_on_record");
+// The homestead box, drawn as the square checkbox on Form 50-114.
+function Box({ kind }: { kind: "blank" | "marked" | "missing" }) {
   return (
-    <section data-status={r.status} style={{ background: BG[r.status], borderLeft: `6px solid ${COLOR[r.status]}`, borderRadius: 8, padding: 16, margin: "16px 0" }}>
-      <div style={{ fontWeight: 700 }}>{r.address}</div>
-      <h2 style={{ color: COLOR[r.status], margin: "6px 0 10px", fontSize: 20 }}>{t[r.status]}</h2>
-      {r.status === "grey" && <p style={{ margin: "0 0 8px" }}>{t.greyWhy}</p>}
-      <ul style={{ paddingLeft: 18, margin: 0 }}>
-        {r.years.map((y) => (<li key={y.year}><b>{y.year}</b>: {t.v[y.verdict]}</li>))}
-      </ul>
-      <p style={{ fontSize: 13 }}><a href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${r.account}`} target="_blank" rel="noreferrer">{t.record} {r.account}</a></p>
-      {r.estate && <p>{t.estate} <a href="https://www.dallascad.org/Forms/Exemptions.pdf" target="_blank" rel="noreferrer">dallascad.org</a></p>}
-      {flagged.length > 0 && lived === null && (
-        <div>
-          <p style={{ fontWeight: 600 }}>{t.ask} ({flagged.map((y) => y.year).join(", ")})</p>
-          <button onClick={() => setLived(true)} style={btn}>{t.yes}</button>{" "}
-          <button onClick={() => setLived(false)} style={{ ...btn, background: "#fff", color: "#1c1c1c" }}>{t.no}</button>
-        </div>
-      )}
-      {lived === false && <p>{t.noAns}</p>}
-      {lived === true && (
-        <div>
-          {flagged.map((y) => (
-            <div key={y.year} style={{ background: "#fff", borderRadius: 6, padding: 10, margin: "8px 0" }}>
-              <b>{y.year}</b>
-              {y.schoolValue != null && <div>{money(y.schoolValue)} {t.value} (<a href={SOURCES.school.url} target="_blank" rel="noreferrer">{SOURCES.school.label}</a>, <a href={SOURCES.roll.url} target="_blank" rel="noreferrer">{SOURCES.roll.label}</a>).</div>}
-              <div>{y.dollars != null ? money(y.dollars) : t.noRate}</div>
-              <div>{t.lastDay}: <b>{y.lastDay}</b>, {y.daysLeft} {t.days} (<a href={SOURCES.late.url} target="_blank" rel="noreferrer">{SOURCES.late.label}</a>, <a href={SOURCES.delinquency.url} target="_blank" rel="noreferrer">{SOURCES.delinquency.label}</a>).</div>
-            </div>
-          ))}
-          <p>{t.idAsk}</p>
-          <a href={`/api/form?a=${r.account}&lived=yes&lang=${lang}`} style={{ ...btn, display: "inline-block", textDecoration: "none" }}>{t.form}</a>
-          <p style={{ fontSize: 13 }}>{t.formNote}</p>
-        </div>
-      )}
-    </section>
+    <svg className={"box " + kind} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="21" height="21" />
+      {kind === "marked" && <path d="M6 6 L18 18 M18 6 L6 18" />}
+    </svg>
   );
 }
-const btn: React.CSSProperties = { background: "#1c1c1c", color: "#fff", border: "1px solid #1c1c1c", borderRadius: 6, padding: "10px 14px", fontSize: 16, cursor: "pointer" };
+
+function Head({ lang }: { lang: Lang }) {
+  const t = TEXT[lang];
+  return <div className="cols-head" aria-hidden="true"><span>{t.colYear}</span><span>{t.colRoll}</span><span>{t.colBox}</span></div>;
+}
+
+// The sheet before a lookup: three typed lines waiting for an address.
+function Resting({ lang, today }: { lang: Lang; today: number }) {
+  const t = TEXT[lang];
+  const marks = YEARS.map((year) => ({ year, day: lastNum(year) })).filter((m) => m.day >= today);
+  return (
+    <>
+      <Head lang={lang} />
+      <ul className="rows">
+        {YEARS.map((y, i) => (
+          <li key={y}><div className="row"><span className="yr">{y}</span><span className="what">{i === 0 ? t.here : <span className="dots" aria-hidden="true">{". ".repeat(60)}</span>}</span><Box kind="blank" /></div></li>
+        ))}
+      </ul>
+      {marks.length > 0 && <div className="wide-only"><Dater resting min={today} max={marks[marks.length - 1].day + 60} day={today} setDay={() => {}} marks={marks} lang={lang} /></div>}
+    </>
+  );
+}
+
+function Found({ r, lang, today }: { r: Result; lang: Lang; today: number }) {
+  const t = TEXT[lang];
+  const [lived, setLived] = useState<null | boolean>(null);
+  const [day, setDay] = useState(today);
+  const anim = useRef(0);
+  const years = [...r.years].sort((a, b) => a.year - b.year);
+  const flagged = years.filter((y) => y.verdict === "not_on_record");
+  const stamped = lived === true;
+  const left = (year: number) => daysLeft(year, new Date(day * DAY));
+  const max = Math.max(...flagged.map((y) => lastNum(y.year)), today) + 60;
+  useEffect(() => () => cancelAnimationFrame(anim.current), []);
+
+  // Slide the stamp to a day, so the rows close one by one on the way.
+  const go = (target: number) => {
+    cancelAnimationFrame(anim.current);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setDay(target);
+    const from = day, t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 280), e = 1 - (1 - k) ** 3;
+      setDay(Math.round(from + (target - from) * e));
+      if (k < 1) anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+  const drag = (d: number) => { cancelAnimationFrame(anim.current); setDay(d); };
+
+  const open = flagged.filter((y) => left(y.year) >= 0).map((y) => y.year);
+  const shut = flagged.filter((y) => left(y.year) < 0).map((y) => y.year);
+
+  return (
+    <div id="result" data-status={r.status}>
+      <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${r.account}`}>{t.record}: {t.account.toLowerCase()} {r.account}</Out></p>
+      <p className="addr">{r.address}</p>
+      <h2 className={"verdict " + r.status}>{t[r.status]}</h2>
+      {r.status === "grey" && <p className="note">{t.greyWhy}</p>}
+      <Head lang={lang} />
+      <ul className="rows">
+        {years.map((y) => {
+          const mine = y.verdict === "not_on_record";
+          const n = left(y.year);
+          const inner = (
+            <>
+              <span className="yr">{y.year}</span>
+              <span className="what">
+                {t.v[y.verdict]}
+                {mine && stamped && <span className="due">{t.lastDay}: {typedDate(lastNum(y.year), lang).line}. {n < 0 ? t.closed : `${n} ${t.days}`}</span>}
+              </span>
+              <Box kind={y.verdict === "on_record" ? "marked" : mine ? "missing" : "blank"} />
+            </>
+          );
+          return (
+            <li key={y.year} className={mine && stamped && n < 0 ? "shut" : undefined}>
+              {mine && stamped ? <button type="button" className="row" onClick={() => go(lastNum(y.year))}>{inner}</button> : <div className="row">{inner}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      {r.estate && <p className="note">{t.estate} <Out href="https://www.dallascad.org/Forms/Exemptions.pdf">dallascad.org</Out></p>}
+
+      {flagged.length > 0 && lived === null && (
+        <div className="ask">
+          <p>{t.ask} ({flagged.map((y) => y.year).join(", ")})</p>
+          <div className="pair">
+            <button type="button" className="act" onClick={() => setLived(true)}>{t.yes}</button>
+            <button type="button" className="plain" onClick={() => setLived(false)}>{t.no}</button>
+          </div>
+        </div>
+      )}
+      {lived === false && <p className="note" role="status">{t.noAns}</p>}
+
+      {stamped && (
+        <div className="claim">
+          <Dater min={today} max={max} day={day} setDay={drag} marks={flagged.map((y) => ({ year: y.year, day: lastNum(y.year) }))} lang={lang} />
+          <p className="said" aria-live="polite">
+            {t.filedOn(longDate(day, lang))} {open.length ? `${t.open}: ${open.join(", ")}.` : t.noneOpen}{shut.length > 0 && ` ${t.shut}: ${shut.join(", ")}.`}
+            {day !== today && <> <button type="button" className="link" onClick={() => go(today)}>{t.today}</button></>}
+          </p>
+          <p className="fine">{t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
+          <p className="note">{t.idAsk}</p>
+          <a className="act" href={`/api/form?a=${r.account}&lived=yes&lang=${lang}`}>{t.form}</a>
+          <p className="fine">{t.formNote}</p>
+          <details>
+            <summary>{t.moreValue}</summary>
+            {flagged.map((y) => (
+              <p key={y.year} className="fine">
+                <b>{y.year}</b>:{" "}
+                {y.schoolValue != null && <>{money(y.schoolValue)} {t.value} (<Out href={SOURCES.school.url}>{SOURCES.school.label}</Out>, <Out href={SOURCES.roll.url}>{SOURCES.roll.label}</Out>). </>}
+                {y.dollars != null ? money(y.dollars) : t.noRate}
+              </p>
+            ))}
+          </details>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Page() {
-  const [lang, setLang] = useState<"en" | "es">("en");
+  const [lang, setLang] = useState<Lang>("en");
   const [q, setQ] = useState("");
   const [data, setData] = useState<Data | null>(null);
   const [asked, setAsked] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [today, setToday] = useState(todayNum);
   const t = TEXT[lang];
-  const run = async (query: string) => { const r = await fetch("/api/search?q=" + encodeURIComponent(query)); setData(await r.json()); };
-  useEffect(() => { run(""); }, []);
+  const run = async (query: string) => {
+    const r = await fetch("/api/search?q=" + encodeURIComponent(query));
+    const d: Data = await r.json();
+    setData(d); setPicked(d.results.length === 1 ? d.results[0].account : null);
+    // On a phone the file sits below the box, so bring it up once there is something in it.
+    if (query && window.innerWidth < 900) requestAnimationFrame(() => document.getElementById("file")?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+  };
+  useEffect(() => { setToday(localToday()); run(""); }, []);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  const results = asked && data ? data.results : [];
+  const found = results.find((r) => r.account === picked) ?? null;
+  const openYear = YEARS.find((y) => lastNum(y) >= today);
+  const by = data?.count?.byYear;
+
   return (
-    <main style={{ maxWidth: 680, margin: "0 auto", padding: 20 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1 style={{ margin: 0 }}>{t.title}</h1>
-        <button onClick={() => setLang(lang === "en" ? "es" : "en")} style={{ ...btn, background: "#fff", color: "#1c1c1c", padding: "6px 10px" }}>{lang === "en" ? "Español" : "English"}</button>
-      </div>
-      <p>{t.lead}</p>
-      {data && <p role="status" style={{ background: "#fff", border: "1px dashed #a8a29e", padding: 8, fontSize: 13 }}>{data.connected ? t.notConnected : t.noData}</p>}
-      <form onSubmit={(e) => { e.preventDefault(); setAsked(true); run(q); }} style={{ display: "flex", gap: 8 }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.placeholder} maxLength={120} aria-label={t.placeholder} style={{ flex: 1, fontSize: 18, padding: 10, borderRadius: 6, border: "1px solid #a8a29e" }} />
-        <button style={btn}>{t.go}</button>
-      </form>
-      {asked && data?.connected && data.results.length === 0 && <p>{t.none}</p>}
-      {asked && data?.results.map((r) => <Card key={r.account + lang} r={r} lang={lang} />)}
-      {data?.count && (
-        <section style={{ marginTop: 28, borderTop: "1px solid #d6d3d1", paddingTop: 12 }}>
-          <div style={{ fontSize: 34, fontWeight: 800 }}>{data.count.flagged2026.toLocaleString("en-US")}</div>
-          <p style={{ margin: "4px 0" }}>{t.countA}</p>
-          <p style={{ margin: "4px 0" }}>{t.countB} <a href={NBC} target="_blank" rel="noreferrer">nbcdfw.com</a></p>
-          <p style={{ margin: "4px 0" }}>{t.countC}</p>
-        </section>
-      )}
-      <footer style={{ marginTop: 24, fontSize: 13 }}>{t.src}: {Object.values(SOURCES).map((s) => (<span key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.label}</a>{" · "}</span>))}</footer>
-    </main>
+    <>
+      <main className="sheet">
+        <header className="top">
+          <span className="brand">{t.title}</span>
+          <span className="lang">
+            <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
+            <button type="button" lang="es" aria-pressed={lang === "es"} onClick={() => setLang("es")}>Español</button>
+          </span>
+        </header>
+
+        <div className="cols">
+          <div className="left">
+            <h1>{openYear ? t.headline(openYear, longDate(lastNum(openYear), lang).replace(/^(\p{L}+) /u, "$1\u00a0")) : t.headlineNone}</h1>
+            <p className="lead">{t.lead}</p>
+            <form id="lookup" onSubmit={(e) => { e.preventDefault(); setAsked(true); run(q); }}>
+              <input id="address" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.placeholder} maxLength={120} aria-label={t.inputLabel} autoComplete="street-address" enterKeyHint="search" />
+              <button className={found?.status === "amber" ? "act quiet" : "act"}>{t.go}</button>
+            </form>
+          </div>
+
+          <section className="file" id="file" aria-live="polite">
+            {asked && data?.connected && results.length === 0 && <p className="note" role="status">{t.none}</p>}
+            {results.length > 1 && !found && (
+              <div className="pick">
+                <p className="note">{results.length} {t.pick}</p>
+                <ul>{results.map((r) => <li key={r.account}><button type="button" onClick={() => setPicked(r.account)}>{r.address}</button></li>)}</ul>
+              </div>
+            )}
+            {results.length > 1 && found && <p className="fine"><button type="button" className="link ink" onClick={() => setPicked(null)}>{t.change} ({results.length})</button></p>}
+            {found ? <Found key={found.account} r={found} lang={lang} today={today} /> : results.length > 1 ? null : <Resting lang={lang} today={today} />}
+          </section>
+        </div>
+
+        <footer className="county" id="count">
+          {by ? (
+            <>
+              <p className="count"><a href="#how" onClick={() => { (document.getElementById("how") as HTMLDetailsElement).open = true; }}>{t.countOurs}: {num(by["2025"])}.</a> <Out href={NBC}>{t.countTheirs}: {t.countAbout}.</Out></p>
+              <p className="count small">{t.countRoll(2026)}: {num(by["2026"])}. {t.countRoll(2024)}: {num(by["2024"])}.</p>
+            </>
+          ) : <p className="count small">&nbsp;</p>}
+          {data && <p className="state" role="status">{data.connected ? t.notConnected : t.noData}</p>}
+        </footer>
+      </main>
+
+      <section className="below">
+        <details id="how">
+          <summary>{t.howCount}</summary>
+          <p>{t.countRule}</p>
+          <p>{t.countNote}</p>
+          {data?.count && <p>{num(data.count.homes)} {t.countHomes}.</p>}
+          <p>{t.estimateSrc}</p>
+          <p className="links"><Out href={NBC}>nbcdfw.com</Out></p>
+        </details>
+        <details id="sources">
+          <summary>{t.src}</summary>
+          <ul className="links">{Object.values(SOURCES).map((s) => <li key={s.url}><Out href={s.url}>{s.label}</Out></li>)}</ul>
+        </details>
+      </section>
+    </>
   );
 }
