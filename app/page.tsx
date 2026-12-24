@@ -82,7 +82,7 @@ function Found({ r, lang, today, example }: { r: Result; lang: Lang; today: numb
   return (
     <div id="result" data-status={r.status}>
       {example && <p className="tag">{t.exTag}</p>}
-      <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${r.account}`}>{t.record}: {t.account.toLowerCase()} {r.account}</Out></p>
+      {!example && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${r.account}`}>{t.record}: {t.account.toLowerCase()} {r.account}</Out></p>}
       <p className="addr">{r.address}</p>
       <h2 className={"verdict " + r.status}>{t[r.status]}</h2>
       {r.status === "grey" && <p className="note">{t.greyWhy}</p>}
