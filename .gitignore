@@ -28,3 +28,5 @@ data/
 .next/
 next-env.d.ts
 tsconfig.tsbuildinfo
+docs/inspo/
+docs/style.json
