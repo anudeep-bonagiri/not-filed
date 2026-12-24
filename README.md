@@ -13,7 +13,7 @@ The public link holds no homes. The appraisal roll names real owners, so no home
 - County totals from my own run of the rules over the roll. They are in `lib/county.json`.
 - One made-up home, 100 Sample St. It goes through the same rules, dates and form code as a real lookup, so you can see every step and download its filled Form 50-114.
 
-If you type an address on the public link, the page says it was not looked up and links the county's own search.
+There is no address box on the public link, because it could not look anything up. The page links the county's own search instead.
 
 ## What runs on a computer with the roll files
 

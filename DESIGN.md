@@ -36,6 +36,8 @@ Phone (390 wide), biggest first. 1) The black arched door, about 358 px wide and
 
 Laptop (1440 by 800): the brick wall runs edge to edge with the door centred, about 620 px tall and 470 px wide, so the wall is mostly brick. The headline sits on the door at about 52 px. The flag is mounted on the brick to the right of the door, large enough to read a two or three digit day count when raised. The plate is set in the brick to the left of the door at knob height. A cream curb line crosses the full width at the bottom. After the pull, the interior, envelopes, sill question and day ruler all live inside the door opening at the same proportions as the phone.
 
+Changed December 24, 2026, to give the first screen one thing to do. The public page holds no homes, so its door has no address box: the headline, one line, 'Student project. Sample home.' and one pull that opens the made-up home. With the roll on the computer, the address box and 'Check my address' stay. In both, the count, the last day to file, the county's own search and the sources sit below the curb, and the down flag has no words beside it.
+
 ## Avoid
 - Any dollar figure, savings claim or the word 'free' on the scene until the school rates are loaded and the source sits on the same line. The same goes for the district's mailing address on the reply envelope: the DCAD page that gives it did not open as text here, so leave the envelope addressed 'To the appraisal district' until someone reads it.
 - A face, eyes or speech on the mailbox, and any USPS wording, eagle or logo. Also no brick texture, rust, grain or drop shadows: flat brick red, thin mortar lines, flat black.

@@ -23,15 +23,17 @@ button { font: inherit; color: inherit; }
 .wall {
   --V: clamp(800px, 100svh, 960px);
   --W: min(100vw - 28px, 470px);
-  --top: calc(var(--V) * 0.12);
+  --head: calc(var(--W) / 12);
+  --top: max(var(--V) * 0.12, 101px); /* room for the raised flag */
   --H: calc(var(--V) * 0.68);
   --sill: calc(var(--V) * 0.2);
   --far: calc(var(--V) * 2.992); /* eye distance that makes the fallen door exactly as tall as the sill */
   --arch: calc(var(--W) * 0.3);
-  --run: calc(var(--H) * 0.62);
+  --run: min(var(--H) * 0.62, (var(--H) * 0.62 - 62px) / 0.82); /* the nearest envelope stops above the reply */
   position: relative; min-height: max(100svh, var(--V)); overflow: clip; padding-bottom: 44px;
   background: var(--brick) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='48'%3E%3Cpath d='M0 .5H84M0 24.5H84M.5 0V24M42.5 24V48' stroke='%23F3E7CF' stroke-opacity='.5' fill='none'/%3E%3C/svg%3E");
 }
+.wall[data-open="true"] { min-height: max(100svh, var(--top) + var(--H) + var(--sill) + 60px); } /* the curb steps down so the fallen door has the whole sill */
 /* The curb: a cream band along the foot of the wall. It says what is under it. */
 .curb { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 4px 14px; background: var(--cream); color: var(--ink); font: 700 14.5px/1.2 var(--text); text-align: center; text-underline-offset: 3px; }
 .curb:focus-visible { outline-color: var(--ink); outline-offset: -5px; }
@@ -43,9 +45,8 @@ button { font: inherit; color: inherit; }
 .brand span { font: 700 12.5px/1 var(--text); white-space: nowrap; }
 .top { display: flex; }
 .top .snd { display: none; }
-.cap { padding-right: 70px; } /* the raised flag owns this corner on a phone */
-.sndrow { margin: -8px 0 6px; }
-.sndrow button { padding-left: 0; text-decoration: underline; text-underline-offset: 3px; }
+.cap { padding-right: calc((100vw - var(--W)) / 2 + 56px); } /* the raised flag owns this corner on a phone */
+.sndrow .snd { padding-left: 0; text-decoration: underline; text-underline-offset: 3px; }
 .top button, .sndrow button { appearance: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 7px; border: 0; background: none; font: 700 14.5px var(--text); color: var(--cream); white-space: nowrap; cursor: pointer; }
 .snd svg { display: none; width: 24px; height: 24px; fill: none; stroke: var(--cream); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .snd .cone { fill: var(--cream); }
@@ -61,11 +62,9 @@ button { font: inherit; color: inherit; }
 .face.rear { transform: rotateY(180deg); }
 #lookup { display: flex; flex-direction: column; align-items: stretch; padding: calc(var(--arch) * 0.6) 20px 20px; }
 #lookup::before { content: ""; position: absolute; inset: 7px; border: 1.5px solid var(--cream); border-radius: inherit; opacity: 0.45; pointer-events: none; }
-h1 { font: 400 calc(var(--W) / 12) / 1.07 var(--show); }
+h1 { font: 400 var(--head) / 1.07 var(--show); }
 h1 span { display: block; text-wrap: balance; }
-:lang(es) h1 { font-size: calc(var(--W) / 14.5); }
-:lang(es) .sub { font-size: 14.5px; }
-:lang(es) .tag { font-size: 13px; }
+:lang(es) .wall { --head: calc(var(--W) / 14.5); }
 .sub { margin-top: 12px; font-size: 15px; line-height: 1.35; text-wrap: pretty; }
 #lookup label { margin-top: auto; padding-top: 10px; font: 700 14.5px/1.3 var(--text); }
 #address { flex: none; width: 100%; height: 56px; margin-top: 6px; padding: 0 12px; border: 2px solid var(--cream); border-radius: 0; background: transparent; color: var(--cream); font: 400 21px var(--show); letter-spacing: 0.05em; text-transform: uppercase; }
@@ -80,6 +79,12 @@ h1 span { display: block; text-wrap: balance; }
 .pull:focus-visible { outline-offset: 4px; }
 /* The knob: a cast disc with a turned ring. Start a drag on it and the page does not scroll. */
 .knob { flex: none; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, var(--ink) 0 6px, var(--cream) 6.5px 8.5px, var(--ink) 9px); touch-action: none; cursor: grab; }
+/* The public page: no address box, so the words are painted larger and the pull sits alone at the foot of the door. */
+.wall[data-roll="false"] { --head: min(var(--W) / 10, var(--H) / 13); --V: clamp(700px, 100svh, 960px); } /* less on the door, so a short phone still shows the pull */
+:lang(es) .wall[data-roll="false"] { --head: min(var(--W) / 11.5, var(--H) / 14.5); }
+.wall[data-roll="false"] .sub { font-size: 18px; }
+.wall[data-roll="false"] #trust { margin-top: auto; }
+.wall[data-roll="false"] .pull { gap: 10px; min-height: 68px; padding: 0 4px; font-size: calc(var(--W) / 20.4); white-space: nowrap; }
 .sample { align-self: center; min-height: 44px; margin-top: 2px; padding: 0 8px; font-size: 14.5px; color: var(--cream); }
 
 /* Alive before anyone touches it: every 4 seconds the door tips open and claps back. */
@@ -112,9 +117,6 @@ h1 span { display: block; text-wrap: balance; }
 .plain-years { list-style: none; margin: 16px 0 0; padding: 0; font-size: 14px; }
 .plain-years li { margin-top: 4px; }
 .wallnote { margin-top: 18px; font: 400 19px/1.2 var(--show); text-wrap: balance; }
-.off p { margin: 10px 0 0; font-size: 15px; line-height: 1.3; }
-.off .wallnote { margin-top: 14px; font: 400 19px/1.2 var(--show); }
-.off a, .off .link { display: inline-block; min-height: 44px; padding: 10px 0; font-weight: 700; font-size: 15px; color: inherit; }
 .pick p { font-weight: 700; }
 .pick ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .pick button { width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: none; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -123,8 +125,9 @@ h1 span { display: block; text-wrap: balance; }
 /* One window envelope per tax year. Scale and height on the floor come from days left, nothing else. */
 .mail { list-style: none; position: absolute; inset: 0; margin: 0; padding: 0; pointer-events: none; }
 .env {
-  position: absolute; left: 2.5%; width: 95%; aspect-ratio: 2.3; bottom: 62%; transform-origin: 50% 100%; pointer-events: auto;
-  font-size: calc(var(--W) / 22);
+  --ew: min(var(--W) * 0.95, var(--H) * 0.63); /* narrower in a short box, so the far year still shows its face */
+  position: absolute; left: calc(50% - var(--ew) / 2); width: var(--ew); aspect-ratio: 2.3; bottom: 62%; transform-origin: 50% 100%; pointer-events: auto;
+  font-size: calc(var(--ew) / 20.9);
   transform: translate(calc(var(--dx) * var(--W)), calc(var(--s) * var(--run) + var(--lift, 0px))) scale(var(--s)) rotate(var(--tilt, 0deg));
   transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms linear;
 }
@@ -148,17 +151,16 @@ h1 span { display: block; text-wrap: balance; }
 /* The reply: the one thing that leaves the house. */
 .reply { position: absolute; z-index: 60; left: 6%; right: 6%; bottom: 6px; display: flex; flex-direction: column; justify-content: center; min-height: 50px; margin: 0; padding: 5px 14px; background: var(--send); color: var(--ink); font: 700 16px/1.2 var(--text); text-decoration: none; animation: rise 400ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .reply small { font: 400 12.5px/1.2 var(--text); }
-a.reply { text-decoration: underline; text-underline-offset: 3px; }
+a.reply { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 a.reply:focus-visible, .act:focus-visible { outline-color: var(--cream); }
 @keyframes rise { from { transform: translateY(130px); } }
 
 /* The flag: a steel bar on one pivot in a mortar joint. Down it lies along the joint. Up it carries the days left. */
-.flag { position: absolute; z-index: 9; left: calc(100% - 10px); top: calc(var(--top) - 22px); width: 0; height: 0; }
+.post { position: absolute; z-index: 9; left: calc(100% - 10px); top: calc(var(--top) - 22px); width: 0; height: 0; }
+.flag { position: absolute; }
 /* The bracket, with a screw above and below the pivot. */
 .flag::before { content: ""; position: absolute; left: -7px; top: -19px; width: 14px; height: 38px; background: radial-gradient(circle at 50% 5px, var(--cream) 0 1.6px, transparent 2px), radial-gradient(circle at 50% 33px, var(--cream) 0 1.6px, transparent 2px), var(--ink); }
 .arm::after { content: ""; position: absolute; right: 4.5px; top: 4.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
-/* What the flag is saying, on a solid chip beside it. */
-.flagnote { position: absolute; z-index: 7; right: 94px; top: calc(var(--top) - 34px); max-width: calc(100% - 100px); padding: 4px 8px; background: var(--ink); font: 700 12.5px/1.25 var(--text); text-align: right; }
 .arm { position: absolute; right: -8px; top: -8px; width: 84px; height: 16px; background: var(--send); transform-origin: calc(100% - 8px) 50%; transition: transform 240ms ease-in; }
 .head { position: absolute; left: 0; top: 0; width: 42px; height: 54px; display: grid; place-items: center; background: var(--send); transform: scaleY(0.6); transform-origin: 50% 0; transition: transform 200ms ease-out; }
 .flag.up .head { transform: none; }
@@ -166,15 +168,9 @@ a.reply:focus-visible, .act:focus-visible { outline-color: var(--cream); }
 @keyframes raise { 0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); } 71% { transform: rotate(102deg); animation-timing-function: ease-in-out; } 100% { transform: rotate(90deg); } }
 .fcount { display: grid; justify-items: center; transform: rotate(-90deg); color: var(--ink); line-height: 1; }
 .fcount b { font: 400 19px/1 var(--show); }
-.fcount i { font: 700 10.5px/1.1 var(--text); font-style: normal; }
+.fcount i { font: 700 12px/1.1 var(--text); font-style: normal; }
 a.flag:focus-visible { outline: 0; }
 a.flag:focus-visible .arm { outline: 2px solid var(--cream); outline-offset: 2px; }
-
-/* The cast plate in the brick. */
-.plate { position: relative; z-index: 1; margin: 14px 0 14px; padding: 10px 14px; background: var(--ink); font-size: 15px; line-height: 1.45; }
-.plate p + p { margin-top: 6px; }
-.wall[data-open="true"] .plate { visibility: hidden; transition: visibility 0s 500ms; } /* the fallen door covers it */
-.plate a { display: inline-block; padding: 10px 0; margin: -10px 0; }
 
 /* The sill: the fallen door. The January 1 question, then the day ruler. */
 .sill { position: absolute; z-index: 5; left: 0; right: 0; top: calc(var(--top) + var(--H)); height: var(--sill); padding: 10px 6px 0; opacity: 0; visibility: hidden; transition: opacity 180ms linear, visibility 0s 180ms; }
@@ -189,35 +185,37 @@ a.flag:focus-visible .arm { outline: 2px solid var(--cream); outline-offset: 2px
 .ruler svg { display: block; }
 .r-line { stroke: var(--cream); stroke-width: 1.2; }
 .r-year { font: 700 12.5px var(--text); fill: var(--cream); }
-.r-date { font: 400 10.5px var(--text); fill: var(--cream); }
+.r-date { font: 400 12px var(--text); fill: var(--cream); }
 .r-mark.gone .r-year { text-decoration: line-through; }
 .ring { position: absolute; left: 0; top: 4px; display: grid; place-content: center; justify-items: center; width: 60px; height: 60px; border: 2.5px solid var(--cream); border-radius: 50%; background: var(--ink); line-height: 1.05; pointer-events: none; }
-.ring b { font: 700 11.5px var(--text); }
-.ring span { font: 400 11px var(--text); }
+.ring b { font: 700 12.5px var(--text); }
+.ring span { font: 400 12px var(--text); }
 .said { margin-top: 2px; font-size: 13.5px; }
-.said .link { min-height: 24px; padding: 4px 0; font-weight: 700; }
+.said .link { min-height: 44px; margin: -13px 0; font-weight: 700; }
 
 /* Below the curb: the long explanations, folded. */
 .below { max-width: 44rem; margin: 0 auto; padding: 22px 20px 48px; font-size: 15px; }
 .below > p, .notes p { margin: 0 0 10px; }
 .notes { margin-bottom: 18px; }
 .notes h2 { margin-bottom: 8px; font: 400 20px/1.1 var(--show); }
-.below a { display: inline-block; padding: 11px 0; margin: -11px 0; }
-.state a { margin: 0; padding-bottom: 4px; }
+.below a { padding: 13px 0; }
+.tally { font: 400 20px/1.3 var(--show); text-wrap: balance; }
 details { border-top: 1px solid rgb(243 231 207 / 0.45); }
 details summary { padding: 13px 0; font-weight: 700; cursor: pointer; }
 details p, details li { margin: 0 0 10px; }
 .below > details:last-child { border-bottom: 1px solid rgb(243 231 207 / 0.45); }
 .links { list-style: none; padding: 0; margin: 0 0 8px; }
-.links a { display: block; padding: 11px 0; }
+.links a { display: block; }
 .state { font-size: 13.5px; }
 
 @media (max-width: 380px) {
   .cap { padding-left: 10px; }
-  h1 { font-size: calc(var(--W) / 13); }
-  :lang(es) h1 { font-size: calc(var(--W) / 15.5); }
+  .wall { --head: calc(var(--W) / 13); }
+  :lang(es) .wall { --head: calc(var(--W) / 15.5); }
+  .wall[data-roll="false"] { --head: calc(var(--W) / 10.4); }
   .brand b { font-size: 15px; }
   .brand span { font-size: 12px; }
+  .top { flex: none; }
   .top button { padding: 0 5px; font-size: 14px; }
   .sub { font-size: 14.5px; }
   .tag { font-size: 13px; }
@@ -227,10 +225,19 @@ details p, details li { margin: 0 0 10px; }
   :lang(es) .pull { font-size: 15.5px; }
   .sample { font-size: 13.5px; }
 }
+@media (max-width: 340px) { .brand span { display: none; } }
 @media (min-width: 381px) and (max-width: 999px) {
   #lookup { padding-top: calc(var(--arch) * 0.68); } /* keeps the first line clear of the arch */
 }
+@media (min-width: 640px) and (max-width: 999px) { /* brick beside the door: the flag hangs there, clear of the language buttons */
+  .cap { padding-right: 14px; }
+  .post { left: calc(100% + 76px); top: calc(var(--top) + 110px); }
+}
 @media (min-width: 1000px) {
+  .wall, :lang(es) .wall { --head: calc(var(--W) / 16); }
+  .wall[data-roll="false"], :lang(es) .wall[data-roll="false"] { --head: calc(var(--W) / 14.7); --V: clamp(680px, 100svh, 960px); }
+  .wall[data-roll="false"] .sub { font-size: 20px; }
+  .wall[data-roll="false"] .pull { font-size: 26px; min-height: 76px; }
   .wall { --W: 620px; --V: clamp(760px, 100svh, 960px); --top: 52px; --H: calc(var(--V) * 0.7); --sill: calc(var(--V) * 0.22); --far: calc(var(--V) * 2.927); --arch: calc(var(--W) * 0.22); }
   .cap { padding: 0 14px 0 24px; }
   .top .snd { display: inline-flex; }
@@ -241,10 +248,8 @@ details p, details li { margin: 0 0 10px; }
   .brand b { font-size: 22px; }
   .brand span { font-size: 15px; }
   .snd svg { display: block; }
-  .plate { margin: 6px 0; padding: 7px 18px; font-size: 16px; line-height: 1.4; }
   /* Same flag as the phone, same way round: bracket on the right, bar lying toward the door. */
-  .flag { left: calc(100% + 224px); top: calc(var(--top) + var(--H) * 0.44); transform: scale(1.9); }
-  .flagnote { left: calc(100% + 64px); right: auto; top: calc(var(--top) + var(--H) * 0.44 + 62px); width: max-content; max-width: 190px; padding: 6px 10px; font-size: 14.5px; text-align: left; }
+  .post { left: calc(100% + min(224px, (100vw - var(--W)) / 2 - 24px)); top: calc(var(--top) + var(--H) * 0.44); transform: scale(1.9); }
   .sub { font-size: 16px; }
   #lookup { padding-left: 34px; padding-right: 34px; }
   #lookup label { font-size: 16px; }
@@ -255,13 +260,10 @@ details p, details li { margin: 0 0 10px; }
   .back { padding-top: 10px; }
   .addr { font-size: 24px; }
   .verdict { font-size: 19px; }
-  h1 { font-size: calc(var(--W) / 16); }
-  :lang(es) h1 { font-size: calc(var(--W) / 18); }
-  :lang(es) .sub { font-size: 15px; }
-  :lang(es) .tag { font-size: 14px; }
   #lookup { padding-top: calc(var(--arch) * 0.62); }
   .reply { font-size: 17px; }
-  .env { left: 20%; width: 60%; font-size: 21.4px; }
+  .env { --ew: min(var(--W) * 0.6, var(--H) * 0.7); font-size: calc(var(--ew) / 18.8); }
+  .due { font-size: 0.76em; white-space: nowrap; }
   #lookup { padding-bottom: 18px; }
 }
 /* At night the brick drops to a deep brown-red and the mortar nearly goes. */
