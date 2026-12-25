@@ -57,11 +57,16 @@ export function daysLeft(taxYear: number, today: Date): number {
 // and all three match the "General Hmstd" column for school districts on DCAD's rate sheets.
 export const SCHOOL_AMOUNT: Record<number, number> = { 2026: 140000, 2025: 140000, 2024: 100000 };
 
+// Three districts take a share of the home's value off as well (Tax Code 11.13(n), at least $5,000).
+// Read from the "Hmstd" percent column of the same rate sheets, the same in 2024, 2025 and 2026. Checked against the
+// roll: on 98 of 100 homesteads or more, the exemption on record is the flat amount plus this share, up to the value.
+export const SCHOOL_SHARE: Record<string, number> = { "DALLAS ISD": 0.1, "RICHARDSON ISD": 0.1, "HIGHLAND PARK ISD": 0.2 };
+
 // Value the school district would not have taxed. It cannot be more than the home's value.
-export function schoolValueFloor(taxYear: number, homeValue: number | null): number | null {
-  const amt = SCHOOL_AMOUNT[taxYear];
+export function schoolValueFloor(taxYear: number, homeValue: number | null, isd: string): number | null {
+  const amt = SCHOOL_AMOUNT[taxYear], share = SCHOOL_SHARE[isd];
   if (amt == null || homeValue == null || homeValue <= 0) return null;
-  return Math.min(amt, homeValue);
+  return Math.min(amt + (share ? Math.max(5000, Math.round(homeValue * share)) : 0), homeValue);
 }
 
 // School tax rates per $100 by district and tax year, keyed by the district name the roll uses (ISD_JURIS_DESC).
@@ -93,7 +98,7 @@ export function schoolRate(taxYear: number, isd: string): number | null {
 // School tax on the value the exemption would have removed. City, county and other taxes are not counted.
 export function dollarFloor(taxYear: number, homeValue: number | null, isd: string): number | null {
   const rate = SCHOOL_RATE[isd]?.[taxYear];
-  const val = schoolValueFloor(taxYear, homeValue);
+  const val = schoolValueFloor(taxYear, homeValue, isd);
   if (rate == null || val == null) return null;
   return Math.round((val * rate) / 100);
 }

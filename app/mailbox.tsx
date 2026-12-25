@@ -13,7 +13,7 @@ import { DAY, lastNum, localToday, longDate, todayNum, typedDate, weekdayDate, t
 type Verdict = keyof (typeof TEXT)["en"]["v"];
 type Year = { year: number; verdict: Verdict; schoolValue: number | null; rate: number | null; dollars: number | null };
 type Result = { account: string; address: string; isd: string; status: "amber" | "green" | "grey"; estate: boolean; years: Year[] };
-type Data = { connected: boolean; results: Result[]; sample: Result; count: { flagged2026: number; byYear: Record<string, number>; homes: number; built: string; leftOut2025: number; shared2025: number } };
+type Data = { connected: boolean; results: Result[]; sample: Result; count: { flagged2026: number; byYear: Record<string, number>; homes: number; built: string; leftOut2025: number; shared2025: number; tax2025: { all: number; without_shared_names: number } } };
 
 const YEARS = [2024, 2025, 2026];
 // Shown before anyone types. A made-up home, never a real one: nobody's house belongs on this page unless they typed it.
@@ -21,6 +21,9 @@ const YEARS = [2024, 2025, 2026];
 const SAMPLE: Result = { account: "SAMPLE", address: "100 SAMPLE ST, DUNCANVILLE 75137", isd: "", status: "amber", estate: false, years: YEARS.map((year) => ({ year, verdict: "not_on_record", schoolValue: null, rate: null, dollars: null })) };
 const ALL_YES: Answers = { when: { 2024: "full", 2025: "full", 2026: "full" }, main: true, other: false };
 const NBC = "https://www.nbcdfw.com/news/local/thousands-of-dallas-county-homeowners-may-be-missing-a-property-tax-break/4072463/";
+// The city's own 2025-26 budget ordinance: Library, $43,410,031.
+const LIBRARY = "https://dallascityhall.com/government/citymanager/Documents/Council%20Materials/26-2959A%20Ordinance.pdf";
+const millions = (n: number) => String(Math.round(n / 1e6));
 const money = (n: number) => "$" + n.toLocaleString("en-US");
 const num = (n: number) => n.toLocaleString("en-US");
 const Out = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
@@ -110,7 +113,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
   const looked = sample ? data?.sample ?? SAMPLE : results.find((r) => r.account === picked) ?? null;
   const found: Result | null = mine ? {
     account: "OWN", address: t.ownHome, isd: own.isd, status: "amber", estate: false,
-    years: YEARS.map((year) => ({ year, verdict: "not_on_record", schoolValue: schoolValueFloor(year, own.value), rate: schoolRate(year, own.isd), dollars: dollarFloor(year, own.value, own.isd) })),
+    years: YEARS.map((year) => ({ year, verdict: "not_on_record", schoolValue: schoolValueFloor(year, own.value, own.isd), rate: schoolRate(year, own.isd), dollars: dollarFloor(year, own.value, own.isd) })),
   } : looked;
   const years = found ? [...found.years].sort((a, b) => a.year - b.year) : [];
   const flagged = years.filter((y) => y.verdict === "not_on_record");
@@ -432,13 +435,14 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
         )}
         {open && found?.estate && <p className="notes">{t.estate} <Out href="https://www.dallascad.org/Forms/Exemptions.pdf">dallascad.org</Out></p>}
         {by && <p className="tally">{t.tallyPre} <a href="#how" onClick={openHow}>{t.tallyHomes(num(by["2025"]))}</a> {t.tallyMay}</p>}
+        {data?.count && <p>{t.tallyMoney(millions(data.count.tax2025.without_shared_names))} <Out href={LIBRARY}>{t.libraryLink}</Out></p>}
         <p>{t.what}</p>
         {openYear && <p>{t.closes(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.notice.url}>{SOURCES.notice.label}</Out></p>}
         {data && <p className="state" role="status">{t.about} {data.connected ? <>{t.lookup} {built && <><Out href={SOURCES.roll.url}>{t.source(built)}</Out> </>}{t.notConnected}</> : t.noData}</p>}
         <details id="how">
           <summary>{t.howCount}</summary>
           {by && <p>{t.whyA} {t.whyNum(num(by["2025"]))} {t.whyB} {t.whyLeft(num(data!.count.leftOut2025))} {t.countMore(num(by["2026"]), num(by["2024"]))}</p>}
-          {data?.count && <p>{t.countShared(num(data.count.shared2025))}</p>}
+          {data?.count && <p>{t.countShared(num(data.count.shared2025))} {t.countMoney(millions(data.count.tax2025.without_shared_names), num(by!["2025"] - data.count.shared2025), millions(data.count.tax2025.all))}</p>}
           <p>{t.countRule}</p>
           <p>{t.countNote}</p>
           {data?.count && <p>{num(data.count.homes)} {t.countHomes}.</p>}

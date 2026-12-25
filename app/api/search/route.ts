@@ -28,7 +28,7 @@ function result(h: Home, today: Date) {
       ...y,
       lastDay: lastDayToClaim(y.year).toISOString().slice(0, 10),
       daysLeft: daysLeft(y.year, today),
-      schoolValue: schoolValueFloor(y.year, h.y[String(y.year)]?.v ?? null),
+      schoolValue: schoolValueFloor(y.year, h.y[String(y.year)]?.v ?? null, h.isd),
       rate: schoolRate(y.year, h.isd),
       dollars: dollarFloor(y.year, h.y[String(y.year)]?.v ?? null, h.isd),
     })),

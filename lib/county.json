@@ -1,5 +1,5 @@
 {
- "built": "2026-12-25T01:56:58.258Z",
+ "built": "2026-12-25T02:28:51.751Z",
  "homes": 617738,
  "flagged_by_year": {
   "2024": 51441,
@@ -11,6 +11,20 @@
   "2024": 6772,
   "2025": 7295,
   "2026": 8113
+ },
+ "school_tax_if_all_qualify": {
+  "2024": {
+   "all": 55865208,
+   "without_shared_names": 48620048
+  },
+  "2025": {
+   "all": 83747064,
+   "without_shared_names": 73108541
+  },
+  "2026": {
+   "all": 97986860,
+   "without_shared_names": 86282579
+  }
  },
  "verdict_by_year": {
   "2024": {

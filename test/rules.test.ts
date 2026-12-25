@@ -79,8 +79,14 @@ describe("dates and amounts", () => {
     expect(isLate(2026, new Date("2026-05-01T12:00:00Z"))).toBe(true);
   });
   it("caps the school amount at the home value", () => {
-    expect(schoolValueFloor(2024, 250000)).toBe(100000);
-    expect(schoolValueFloor(2026, 90000)).toBe(90000);
+    expect(schoolValueFloor(2024, 250000, "GARLAND ISD")).toBe(100000);
+    expect(schoolValueFloor(2026, 90000, "GARLAND ISD")).toBe(90000);
+  });
+  it("adds the share Dallas, Richardson and Highland Park ISD take off on top", () => {
+    expect(schoolValueFloor(2025, 300000, "DALLAS ISD")).toBe(170000);
+    expect(schoolValueFloor(2025, 1000000, "HIGHLAND PARK ISD")).toBe(340000);
+    expect(schoolValueFloor(2024, 40000, "RICHARDSON ISD")).toBe(40000);
+    expect(schoolValueFloor(2025, 145000, "DALLAS ISD")).toBe(145000);
   });
   it("gives no dollar figure when the rate is not loaded", () => { expect(dollarFloor(2026, 250000, "NO SUCH ISD")).toBeNull(); });
 });

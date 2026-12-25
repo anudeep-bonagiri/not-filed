@@ -21,6 +21,6 @@ describe("search on the made-up extract", () => {
   it("has county totals with no home in them", () => {
     const c = store.countyCount();
     expect(c.byYear["2025"]).toBeGreaterThan(0);
-    expect(Object.keys(c).sort()).toEqual(["anyYear", "built", "byYear", "flagged2026", "homes", "leftOut2025", "shared2025"]);
+    expect(Object.keys(c).sort()).toEqual(["anyYear", "built", "byYear", "flagged2026", "homes", "leftOut2025", "shared2025", "tax2025"]);
   });
 });

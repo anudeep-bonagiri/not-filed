@@ -32,7 +32,9 @@ def load_year(raw, year):
     vals = {}
     for r in rows(os.path.join(d, "ACCOUNT_APPRL_YEAR.CSV")):
         if r["DIVISION_CD"] == "RES":
-            vals[r["ACCOUNT_NUM"]] = (r["SPTD_CODE"].strip(), r["TOT_VAL"], r["ISD_JURIS_DESC"].strip(), r["CITY_JURIS_DESC"].strip())
+            vals[r["ACCOUNT_NUM"]] = (r["SPTD_CODE"].strip(), r["TOT_VAL"], r["ISD_JURIS_DESC"].strip(), r["CITY_JURIS_DESC"].strip(), r["ISD_TAXABLE_VAL"])
+    # Owners who each hold a part of the home. A married couple on one deed is not in this file.
+    share = {r["ACCOUNT_NUM"]: float(r["OWNERSHIP_PCT"] or 0) for r in rows(os.path.join(d, "MULTI_OWNER.CSV")) if r["OWNER_SEQ_NUM"].strip() == "1"}
     info = {}
     for r in rows(os.path.join(d, "ACCOUNT_INFO.CSV")):
         if r["DIVISION_CD"] != "RES":
@@ -48,7 +50,7 @@ def load_year(raw, year):
             "c": r["PROPERTY_CITY"].strip(), "z": r["PROPERTY_ZIPCODE"].strip()[:5],
             "d": r["DEED_TXFR_DATE"].strip(),
         }
-    return {"hs": hs, "other": other, "vals": vals, "info": info, "amounts": amounts}
+    return {"hs": hs, "other": other, "vals": vals, "info": info, "amounts": amounts, "share": share}
 
 
 def main():
@@ -73,7 +75,10 @@ def main():
                     "hs": a in yr[y]["hs"], "ox": a in yr[y]["other"],
                     "o": p["o"], "biz": p["biz"], "m": p["m"], "mz": p["mz"],
                     "v": float(pv[1] or 0) if pv else None,
+                    "t": float(pv[4] or 0) if pv else None, "i": pv[2] if pv else "",
                 }
+                if a in yr[y]["share"]:
+                    rec["y"][y]["p"] = yr[y]["share"][a]
             f.write(json.dumps(rec, separators=(",", ":")) + "\n")
             n += 1
     meta = {"homes": n, "years": {}}

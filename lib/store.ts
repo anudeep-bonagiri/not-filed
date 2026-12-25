@@ -66,5 +66,5 @@ export function search(q: string, limit = 8): Home[] {
 
 // County totals only, from lib/county.json (written by scripts/count.ts). No home is in that file, so it can be public.
 export function countyCount() {
-  return { flagged2026: totals.flagged_by_year["2026"], byYear: totals.flagged_by_year as Record<string, number>, anyYear: totals.flagged_any_year, homes: totals.homes, built: totals.built, leftOut2025: totals.verdict_by_year["2025"].different_owner, shared2025: totals.flagged_with_owner_name_on_a_homestead["2025"] };
+  return { flagged2026: totals.flagged_by_year["2026"], byYear: totals.flagged_by_year as Record<string, number>, anyYear: totals.flagged_any_year, homes: totals.homes, built: totals.built, leftOut2025: totals.verdict_by_year["2025"].different_owner, shared2025: totals.flagged_with_owner_name_on_a_homestead["2025"], tax2025: totals.school_tax_if_all_qualify["2025"] };
 }

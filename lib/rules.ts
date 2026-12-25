@@ -1,6 +1,9 @@
 // The rules that decide what the card may say. Plain code, no network, no guesses.
 
-export type YearRow = { hs: boolean; ox: boolean; o: string; biz: string; m: string[]; mz: string; v: number | null } | null;
+export type YearRow = {
+  hs: boolean; ox: boolean; o: string; biz: string; m: string[]; mz: string; v: number | null;
+  t?: number | null; i?: string; p?: number; // for the county total only: value the school taxed, its name that year, the first owner's share
+} | null;
 export type Home = {
   a: string; o: string; biz: string; m: string[]; mc: string; ms: string; mz: string;
   n: string; h: string; s: string; b: string; u: string; c: string; z: string; d: string;
