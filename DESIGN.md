@@ -38,8 +38,10 @@ Laptop (1440 by 800): the brick wall runs edge to edge with the door centred, ab
 
 Changed December 24, 2026, to give the first screen one thing to do. The public page holds no homes, so its door has no address box: the headline, one line, 'Student project. Sample home.' and one pull that opens the made-up home. With the roll on the computer, the address box and 'Check my address' stay. In both, the count, the last day to file, the county's own search and the sources sit below the curb, and the down flag has no words beside it.
 
+Changed again December 24, 2026. The flag was a mystery shape on the wall, so it now sits on the side of the box with a letter on it. On a phone it stands on a post from the box's shoulder. The door gives the county count under the headline. The year that closes first stands nearest, and a closed year goes to the back wall with a line through it. After the answer, the back wall shows the school tax still open to claim, and it falls as each year closes. No dollars are drawn with ?hide in the link.
+
 ## Avoid
-- Any dollar figure, savings claim or the word 'free' on the scene until the school rates are loaded and the source sits on the same line. The same goes for the district's mailing address on the reply envelope: the DCAD page that gives it did not open as text here, so leave the envelope addressed 'To the appraisal district' until someone reads it.
+- Any dollar figure on the scene that does not say it is school tax and link to 'Where the dollars come from', where each year's value, rate and source are listed. Never the word 'free'. The district's mailing address stays off the reply envelope: the DCAD page that gives it did not open as text.
 - A face, eyes or speech on the mailbox, and any USPS wording, eagle or logo. Also no brick texture, rust, grain or drop shadows: flat brick red, thin mortar lines, flat black.
 - Laying the three envelopes out flat as a list of rows or cards once the door is open. They stay inside the box at their depths; the tap-to-front move is how small ones get read.
 - An owner's name anywhere on the sample, the video or a screenshot. Address and account number only, with the account number linking to the DCAD page.

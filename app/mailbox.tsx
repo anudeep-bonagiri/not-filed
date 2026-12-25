@@ -297,7 +297,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
                     <p className="addr">{shy ? t.hidden : found.address}</p>
                     {!sample && !hide && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${found.account}`}>{t.record}: {t.account.toLowerCase()} {found.account}</Out></p>}
                     {results.length > 1 && <p className="acct"><button type="button" className="link" onClick={() => { setPicked(null); fresh(); }}>{t.change} ({results.length})</button></p>}
-                    {emptyBox ? <h2 className="verdict painted">{t.mailedAway}</h2> : priced ? <h2 className="verdict claim"><b>{money(claim)}</b> {t.claim}</h2> : <h2 className="verdict">{t[found.status]}</h2>}
+                    {emptyBox ? <h2 className="verdict painted">{t.mailedAway}</h2> : priced ? <h2 className="verdict claim"><b>{money(claim)}</b> <a href="#dollars">{t.claim}</a></h2> : <h2 className="verdict">{t[found.status]}</h2>}
                     {emptyBox && <ul className="plain-years">{years.map((y) => <li key={y.year}><b>{y.year}</b> {t.v[y.verdict]}</li>)}</ul>}
                   </>
                 )}
@@ -383,7 +383,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
             <p>{t.idAsk}</p>
             <p>{t.formNote}</p>
             <p>{t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
-            {!shy && <details open>
+            {!shy && <details id="dollars" open>
               <summary>{t.moreValue}</summary>
               <p>{sample && t.exValue} {t.value}</p>
               <ul className="sums">
