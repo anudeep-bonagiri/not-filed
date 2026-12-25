@@ -2,40 +2,47 @@
 // One scene: the brick mailbox column at the curb. Pull the door, the box opens, one envelope per tax year. The year that closes first stands nearest, and each one comes closer as its last day does.
 import { useEffect, useRef, useState } from "react";
 import { TEXT } from "@/lib/text";
-import { SOURCES, daysLeft } from "@/lib/law";
+import { DISTRICT, SOURCES, daysLeft, dollarFloor, schoolRate, schoolValueFloor, sendBy } from "@/lib/law";
+import { claimYears, partYears, stopReason, type Answers } from "@/lib/claim";
+import { After } from "./after";
+import { Ask, NO_OWN, type Own } from "./ask";
 import { Ruler } from "./ruler";
 import { play, setSound } from "./sound";
-import { DAY, lastNum, localToday, longDate, todayNum, typedDate, type Lang } from "./dates";
+import { DAY, lastNum, localToday, longDate, todayNum, typedDate, weekdayDate, type Lang } from "./dates";
 
 type Verdict = keyof (typeof TEXT)["en"]["v"];
-type Year = { year: number; verdict: Verdict; lastDay: string; daysLeft: number; schoolValue: number | null; rate: number | null; dollars: number | null };
+type Year = { year: number; verdict: Verdict; schoolValue: number | null; rate: number | null; dollars: number | null };
 type Result = { account: string; address: string; isd: string; status: "amber" | "green" | "grey"; estate: boolean; years: Year[] };
-type Data = { connected: boolean; results: Result[]; sample: Result; count: { flagged2026: number; byYear: Record<string, number>; homes: number; built: string; leftOut2025: number } };
+type Data = { connected: boolean; results: Result[]; sample: Result; count: { flagged2026: number; byYear: Record<string, number>; homes: number; built: string; leftOut2025: number; shared2025: number } };
 
 const YEARS = [2024, 2025, 2026];
 // Shown before anyone types. A made-up home, never a real one: nobody's house belongs on this page unless they typed it.
 // The server sends the same home worked through the real rules (lib/sample.ts). This copy only fills the first paint.
-const SAMPLE: Result = { account: "SAMPLE", address: "100 SAMPLE ST, DUNCANVILLE 75137", isd: "", status: "amber", estate: false, years: YEARS.map((year) => ({ year, verdict: "not_on_record", lastDay: "", daysLeft: 0, schoolValue: null, rate: null, dollars: null })) };
-const COUNTY_SEARCH = "https://www.dallascad.org/SearchAddr.aspx";
+const SAMPLE: Result = { account: "SAMPLE", address: "100 SAMPLE ST, DUNCANVILLE 75137", isd: "", status: "amber", estate: false, years: YEARS.map((year) => ({ year, verdict: "not_on_record", schoolValue: null, rate: null, dollars: null })) };
+const ALL_YES: Answers = { when: { 2024: "full", 2025: "full", 2026: "full" }, main: true, other: false };
 const NBC = "https://www.nbcdfw.com/news/local/thousands-of-dallas-county-homeowners-may-be-missing-a-property-tax-break/4072463/";
 const money = (n: number) => "$" + n.toLocaleString("en-US");
 const num = (n: number) => n.toLocaleString("en-US");
 const Out = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
-type FormProps = { account: string; lang: Lang; secret: boolean } & React.ComponentProps<"a">;
 // Both addresses below start at the root right after href={ and fetch(, the two shapes deploy/prepare.mjs moves under the public path.
 // While recording a real home the browser prints a link's address in its corner, account number and all, so that copy has no address to print.
-function FormLink({ account, lang, secret, children, ...rest }: FormProps) {
-  const save = async () => {
-    const r = await fetch(`/api/form?a=${account}&lived=yes&lang=${lang}`);
-    if (r.ok) Object.assign(document.createElement("a"), { href: URL.createObjectURL(await r.blob()), download: "50-114.pdf" }).click();
-  };
-  if (secret) return <a role="button" tabIndex={0} onClick={save} onKeyDown={(e) => { if (e.key === "Enter") save(); }} {...rest}>{children}</a>;
-  return <a href={`/api/form?a=${account}&lived=yes&lang=${lang}`} {...rest}>{children}</a>;
+function FormLink({ account, years, secret, children, ...rest }: { account: string; years: number[]; secret: boolean } & React.ComponentProps<"a">) {
+  const go = async () => { const r = await fetch(`/api/form?a=${account}&years=${years.join(",")}`); if (r.ok) save(await r.blob()); };
+  if (secret) return <a role="button" tabIndex={0} onClick={go} onKeyDown={(e) => { if (e.key === "Enter") go(); }} {...rest}>{children}</a>;
+  return <a href={`/api/form?a=${account}&years=${years.join(",")}`} {...rest}>{children}</a>;
+}
+const save = (b: Blob) => { const url = URL.createObjectURL(b); Object.assign(document.createElement("a"), { href: url, download: "50-114.pdf" }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000); };
+// A visitor's own form is filled here, in the browser. The only thing fetched is the state's empty form.
+async function ownForm(own: Own, years: number[]) {
+  const [{ fillForm }, r] = await Promise.all([import("@/lib/form"), fetch("/api/form?blank=1")]);
+  const pdf = await fillForm(await r.arrayBuffer(), { ...own, years, today: new Date(localToday() * DAY) });
+  save(new Blob([pdf as BlobPart], { type: "application/pdf" }));
 }
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rot = (a: number) => `rotateX(${-a}deg)`;
 const FALL = 35;      // degrees: past this the door drops on its own weight
 const SIDE = [0, -0.11, 0.13]; // each year stands a little to one side so the far ones show
+const BACK = [0.82, 0.58, 0.37]; // size by place in line. A claimed year grows past it as its last day comes closer
 const SHUT_SIDE = [-0.2, 0, 0.2]; // a closed year goes to the back wall, in order
 
 // The homestead box, drawn as the square checkbox on Form 50-114.
@@ -52,13 +59,16 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
   const [lang, setLang] = useState<Lang>("en");
   const [q, setQ] = useState("");
   const [data, setData] = useState<Data | null>(null);
-  const [asked, setAsked] = useState(false);
+  const [mode, setMode] = useState<"sample" | "lookup" | "own">("sample");
+  const [asking, setAsking] = useState<null | "lookup" | "own">(null); // the question card stands in front of the mailbox
+  const [ans, setAns] = useState<Answers | null>(null);
+  const [own, setOwn] = useState<Own>(NO_OWN);
+  const [ownAns, setOwnAns] = useState<Answers | null>(null); // kept, so an answer can be changed without starting over
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [today, setToday] = useState(todayNum);
   const [open, setOpen] = useState(false);
   const [mail, setMail] = useState<"out" | "coming" | "in">("out");
-  const [lived, setLived] = useState<null | boolean>(null);
   const [day, setDay] = useState(today);
   const [front, setFront] = useState<number | null>(null);
   const [held, setHeld] = useState(false);
@@ -88,31 +98,41 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
       // A typed address goes in the body, not the link, so it stays out of the host's request log.
       const r = typed ? await fetch("/api/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: query }) }) : await fetch("/api/search");
       const d: Data = await r.json();
-      setData(d); setAsked(typed); setPicked(d.results.length === 1 ? d.results[0].account : null);
+      setData(d); setMode(typed ? "lookup" : "sample"); setPicked(d.results.length === 1 ? d.results[0].account : null);
     } finally { setBusy(false); }
   };
   useEffect(() => { const n = localToday(); setToday(n); setDay(n); setHide(new URLSearchParams(location.search).has("hide")); run("", false); return () => { timers.current.forEach(clearTimeout); cancelAnimationFrame(anim.current); }; }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  // Before a lookup the box holds the made-up home.
-  const results = asked && data ? data.results : [];
-  const sample = !asked;
-  const found = sample ? data?.sample ?? SAMPLE : results.find((r) => r.account === picked) ?? null;
+  // Three things can be in the box: the made-up home, a home looked up offline, or the visitor's own answers.
+  const sample = mode === "sample", mine = mode === "own";
+  const results = mode === "lookup" && data ? data.results : [];
+  const looked = sample ? data?.sample ?? SAMPLE : results.find((r) => r.account === picked) ?? null;
+  const found: Result | null = mine ? {
+    account: "OWN", address: t.ownHome, isd: own.isd, status: "amber", estate: false,
+    years: YEARS.map((year) => ({ year, verdict: "not_on_record", schoolValue: schoolValueFloor(year, own.value), rate: schoolRate(year, own.isd), dollars: dollarFloor(year, own.value, own.isd) })),
+  } : looked;
   const years = found ? [...found.years].sort((a, b) => a.year - b.year) : [];
   const flagged = years.filter((y) => y.verdict === "not_on_record");
-  const stamped = lived === true && flagged.length > 0;
+  const stop = ans && stopReason(ans);
+  const stamped = !!ans && !stop && flagged.some((y) => ans.when[y.year] === "full");
+  const claimed = flagged.filter((y) => (ans ? !stop && ans.when[y.year] === "full" : true)); // before any answer, every flagged year is still a maybe
+  const part = ans ? partYears(ans).filter((y) => flagged.some((f) => f.year === y)) : [];
+  const onForm = ans ? claimYears(ans, new Date(today * DAY)).filter((y) => claimed.some((c) => c.year === y)) : [];
   const left = (year: number) => daysLeft(year, new Date(day * DAY));
   const span = lastNum(YEARS[YEARS.length - 1]) - today;
-  const max = Math.max(...flagged.map((y) => lastNum(y.year)), today) + 60;
-  const openYears = flagged.filter((y) => left(y.year) >= 0).map((y) => y.year);
-  const shutYears = flagged.filter((y) => left(y.year) < 0).map((y) => y.year);
+  const max = Math.max(...claimed.map((y) => lastNum(y.year)), today) + 60;
+  const openYears = claimed.filter((y) => left(y.year) >= 0).map((y) => y.year);
+  const shutYears = claimed.filter((y) => left(y.year) < 0).map((y) => y.year);
+  // Who stands in front: the claimed year that closes first, then the later ones, then a part year, then the rest.
+  const rank = (year: number) => (openYears.includes(year) ? 0 : part.includes(year) ? 1 : 2);
+  const order = [...years].sort((a, b) => rank(a.year) - rank(b.year) || a.year - b.year).map((y) => y.year);
   const flagUp = open && stamped && openYears.length > 0;
   // School tax for the years still open on the chosen day. It falls as each year closes. No dollars while a real home is being recorded.
-  const shy = hide && !sample;
-  const priced = stamped && !shy && flagged.every((y) => y.dollars != null);
-  const claim = flagged.reduce((sum, y) => sum + (left(y.year) >= 0 ? y.dollars ?? 0 : 0), 0);
+  const shy = hide && mode === "lookup";
+  const priced = stamped && !shy && claimed.every((y) => y.dollars != null);
+  const claim = claimed.reduce((sum, y) => sum + (left(y.year) >= 0 ? y.dollars ?? 0 : 0), 0);
   const emptyBox = !!found && found.status === "grey" && years[years.length - 1]?.verdict === "mailed_elsewhere";
-  const formText = sample ? t.exFormGet : t.form;
   const openYear = YEARS.find((y) => lastNum(y) >= today);
   const by = data?.count?.byYear;
   const built = data?.count?.built ? new Intl.DateTimeFormat(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago" }).format(new Date(data.count.built)) : null;
@@ -126,7 +146,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
   // On a short screen the question lands under the fold and the flag above it. Bring each into view when it matters.
   const show = (el: Element | null, block: ScrollLogicalPosition) => el?.scrollIntoView({ block, behavior: still() ? "auto" : "smooth" });
 
-  const fresh = () => { setLived(null); setDay(today); setFront(null); };
+  const fresh = () => { setAns(null); setDay(today); setFront(null); };
 
   // The door. Its angle is set by hand while the knob is held, and by one animation once it is let go.
   const settle = (frames: Keyframe[], ms: number, end: number, done?: () => void) => {
@@ -134,9 +154,9 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
     const a = d.animate(frames, { duration: ms, fill: "forwards" });
     a.onfinish = () => { d.style.transform = rot(end); a.cancel(); done?.(); };
   };
-  const swing = (from: number) => {
+  const swing = (from: number, keep = false) => {
     const quick = still();
-    setIdle(false); setOpen(true); fresh();
+    setIdle(false); setOpen(true); if (!keep) fresh();
     play("hinge");
     if (quick) { door.current!.style.transform = rot(90); setMail("in"); file.current?.focus({ preventScroll: true }); show(sill.current, "nearest"); return; }
     settle([
@@ -180,7 +200,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
       return;
     }
     setNeed(false);
-    if (useSample) { setQ(""); setAsked(false); } else { setPicked(null); run(text); }
+    if (useSample) { setQ(""); setMode("sample"); } else { setPicked(null); run(text); }
     swing(from);
   };
   const again = () => { shut(90); later(380, () => (input.current ?? handle.current)?.focus({ preventScroll: true })); };
@@ -226,12 +246,25 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
     anim.current = requestAnimationFrame(step);
   };
   const drag = (d: number) => { cancelAnimationFrame(anim.current); setDay(d); };
-  const answer = (yes: boolean) => {
-    setLived(yes);
-    if (!yes) return;
+  // The answers are in. The flag may have to come into view, and the button just pressed is gone.
+  const answered = (a: Answers) => {
+    setAns(a); setDay(today); setFront(null);
     play("paper");
-    if (flag.current!.getBoundingClientRect().top < 84) show(wall.current, "start");
-    later(50, () => sill.current?.querySelector<HTMLElement>("[role=slider]")?.focus({ preventScroll: true })); // the button just pressed is gone
+    later(60, () => {
+      if (flag.current && flag.current.getBoundingClientRect().top < 84) show(wall.current, "start");
+      sill.current?.querySelector<HTMLElement>("[role=slider], button")?.focus({ preventScroll: true });
+    });
+  };
+  const card = (which: "lookup" | "own") => { cancelAnimationFrame(anim.current); setAsking(which); };
+  const cardDone = (a: Answers, o: Own | null) => {
+    setAsking(null);
+    window.scrollTo({ top: 0 });
+    if (!o) { answered(a); return; }
+    // The visitor's own mailbox starts shut and opens on their years.
+    timers.current.forEach(clearTimeout); timers.current = [];
+    setOwn(o); setOwnAns(a); setMode("own"); setAns(a); setDay(today); setFront(null); setMail("out"); setOpen(false);
+    door.current!.style.transform = rot(0);
+    later(450, () => swing(0, true));
   };
   const toggleSound = () => { const v = !sound; setSnd(v); setSound(v); };
 
@@ -243,7 +276,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
         : <svg className="letter" viewBox="0 0 28 20" aria-hidden="true"><path d="M1.5 1.5h25v17h-25zL14 11.5 26.5 1.5" /></svg>}</span>
     </span>
   );
-  const flagLabel = flagUp ? t.flagUp(left(oldest), oldest) + ". " + formText : t.flagDown;
+  const flagLabel = flagUp ? t.flagUp(left(oldest), oldest) : t.flagDown;
 
   // One switch, shown in the cap on a laptop and below the curb on a phone, where the raised flag needs the corner.
   const sndBtn = (
@@ -255,7 +288,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
 
   return (
     <>
-      <main className="wall" ref={wall} data-roll={roll} data-open={open} data-status={found?.status}>
+      <main className="wall" ref={wall} data-roll={roll} data-open={open} data-asking={!!asking} data-status={found?.status}>
         <div className="cap">
         <p className="brand"><b>{t.title}</b> <span>{t.place}</span></p>
         <nav className="top" aria-label={t.nav}>
@@ -265,12 +298,12 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
         </nav>
         </div>
 
+        {asking && <Ask lang={lang} years={asking === "own" ? YEARS : flagged.map((y) => y.year)} own={asking === "own" ? own : null} first={asking === "own" ? ownAns : ans} home={hide ? t.hidden : found?.address ?? null} onDone={cardDone} onBack={() => setAsking(null)} />}
+
         <div className="stage">
           {/* The mailbox flag, fixed to the side of the box, with a letter on it. Up only when something has to go out. */}
           <div className="post" ref={flag}>
-            {flagUp && found
-              ? <FormLink className="flag up" account={found.account} lang={lang} secret={shy} aria-label={flagLabel}>{flagBody}</FormLink>
-              : <div className="flag" role="img" aria-label={flagLabel}>{flagBody}</div>}
+            <div className={flagUp ? "flag up" : "flag"} role="img" aria-label={flagLabel}>{flagBody}</div>
           </div>
 
           <div className="frame">
@@ -282,9 +315,9 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
               </svg>
 
               <div className="back" id="result" data-status={found?.status}>
-                <button type="button" className="again" onClick={again}>{roll ? t.another : t.shutDoor}</button>
+                <button type="button" className="again" onClick={again}>{roll && !mine ? t.another : t.shutDoor}</button>
                 {busy && !found && <p className="wallnote" role="status">{t.looking}</p>}
-                {!busy && asked && data?.connected && results.length === 0 && <p className="wallnote" role="status">{t.none}</p>}
+                {!busy && mode === "lookup" && data?.connected && results.length === 0 && <p className="wallnote" role="status">{t.none}</p>}
                 {!busy && results.length > 1 && !found && (
                   <div className="pick">
                     <p>{results.length} {t.pick}</p>
@@ -293,11 +326,12 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
                 )}
                 {found && (
                   <>
-                    {sample && <p className="tag">{t.exTag}</p>}
+                    {!results.length && <p className="tag">{mine ? t.ownTag : t.exTag}</p>}
                     <p className="addr">{shy ? t.hidden : found.address}</p>
-                    {!sample && !hide && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${found.account}`}>{t.record}: {t.account.toLowerCase()} {found.account}</Out></p>}
+                    {mode === "lookup" && !hide && <p className="acct"><Out href={`https://www.dallascad.org/AcctDetailRes.aspx?ID=${found.account}`}>{t.record}: {t.account.toLowerCase()} {found.account}</Out></p>}
                     {results.length > 1 && <p className="acct"><button type="button" className="link" onClick={() => { setPicked(null); fresh(); }}>{t.change} ({results.length})</button></p>}
-                    {emptyBox ? <h2 className="verdict painted">{t.mailedAway}</h2> : priced ? <h2 className="verdict claim"><b>{money(claim)}</b> <a href="#dollars">{t.claim}</a></h2> : <h2 className="verdict">{t[found.status]}</h2>}
+                    {emptyBox ? <h2 className="verdict painted">{t.mailedAway}</h2> : priced ? <h2 className="verdict claim"><b>{money(claim)}</b> <a href="#dollars">{t.claim}</a></h2> : <h2 className="verdict">{ans && !stamped ? (part.length > 0 ? t.partOnly(part.join(", ")) : t.nothing) : mine ? t.noDollars : t[found.status]}</h2>}
+                    {flagUp && <p className="sendby">{t.send(oldest, weekdayDate(sendBy(oldest), lang))}</p>}
                     {emptyBox && <ul className="plain-years">{years.map((y) => <li key={y.year}><b>{y.year}</b> {t.v[y.verdict]}</li>)}</ul>}
                   </>
                 )}
@@ -306,20 +340,23 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
               {found && !emptyBox && (
                 <ul className={`mail ${mail}${held ? " held" : ""}`}>
                   {years.map((y, i) => {
-                    const mine = y.verdict === "not_on_record";
+                    const live = claimed.some((c) => c.year === y.year);
+                    const w = ans?.when[y.year];
+                    const says = w && (mine || w !== "full") ? t.w[w] : t.v[y.verdict];
                     const n = left(y.year);
-                    const gone = mine && stamped && n < 0;
+                    const gone = live && stamped && n < 0;
                     const isFront = front === y.year && !gone;
-                    const near = 1 - 0.55 * Math.min(1, Math.max(0, n / span));
-                    const s = isFront ? 1 : gone ? 0.3 : 0.82 * near;
+                    const place = order.indexOf(y.year);
+                    const near = place === 0 ? 1 : 1 - 0.55 * Math.min(1, Math.max(0, n / span));
+                    const s = isFront ? 1 : gone ? 0.3 : live ? Math.max(0.82 * near, BACK[place]) : BACK[place];
                     const z = isFront ? 50 : Math.round(s * 40);
                     return (
-                      <li key={y.year} className={"env" + (gone ? " gone" : "") + (isFront ? " front" : "") + (mine ? " mine" : "")} style={{ "--s": s, "--dx": isFront ? 0 : (gone ? SHUT_SIDE : SIDE)[i] ?? 0, "--i": i, zIndex: z } as React.CSSProperties}>
-                        <button type="button" aria-pressed={isFront} aria-label={`${y.year}. ${t.v[y.verdict]}${mine && stamped ? `. ${t.lastDay}: ${longDate(lastNum(y.year), lang)}. ${n < 0 ? t.closed : `${n} ${t.days}`}` : ""}`} onClick={() => setFront(isFront ? null : y.year)}>
+                      <li key={y.year} className={"env" + (gone ? " gone" : "") + (isFront ? " front" : "") + (live ? " mine" : "")} style={{ "--s": s, "--dx": isFront ? 0 : gone ? SHUT_SIDE[i] : SIDE[place], "--i": place, zIndex: z } as React.CSSProperties}>
+                        <button type="button" aria-pressed={isFront} aria-label={`${y.year}. ${says}${live && stamped ? `. ${t.lastDay}: ${longDate(lastNum(y.year), lang)}. ${n < 0 ? t.closed : `${n} ${t.days}`}` : ""}`} onClick={() => setFront(isFront ? null : y.year)}>
                           <span className="yr">{y.year}</span>
-                          <Box kind={y.verdict === "on_record" ? "marked" : mine ? "missing" : "blank"} />
-                          <span className="window">{t.v[y.verdict]}</span>
-                          {mine && stamped && <span className="due">{gone ? t.closed : <>{t.lastDay}: {typedDate(lastNum(y.year), lang).line}. {n} {t.days}</>}</span>}
+                          <Box kind={y.verdict === "on_record" ? "marked" : live ? "missing" : "blank"} />
+                          <span className="window">{says}</span>
+                          {live && stamped && <span className="due">{gone ? t.closed : <>{t.lastDay}: {typedDate(lastNum(y.year), lang).line}. {n} {t.days}</>}</span>}
                         </button>
                       </li>
                     );
@@ -327,7 +364,11 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
                 </ul>
               )}
 
-              {found && stamped && openYears.length > 0 && <FormLink className="reply" account={found.account} lang={lang} secret={shy}><small>{t.replyTo}</small>{formText}</FormLink>}
+              {found && stamped && (sample
+                ? <button type="button" className="reply" onClick={() => card("own")}><small>{t.useOwnWhy}</small>{t.useOwn}</button>
+                : onForm.length > 0 && (mine
+                  ? <button type="button" className="reply" onClick={() => ownForm(own, onForm).catch(() => window.open(SOURCES.form.url, "_blank", "noopener"))}><small>{t.replyTo}</small>{t.getForm}</button>
+                  : <FormLink className="reply" account={found.account} years={onForm} secret={shy}><small>{t.replyTo}</small>{t.getForm}</FormLink>))}
             </div>
 
             <div className={idle && !q ? "door idle" : "door"} ref={door}>
@@ -336,14 +377,18 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
                 <p className="sub">{t.sub(num(missing))}</p>
                 {roll && <label htmlFor="address">{t.inputLabel}</label>}
                 {roll && <input id="address" ref={input} value={q} onChange={(e) => { setQ(e.target.value); setNeed(false); }} placeholder={t.placeholder} aria-describedby="trust" maxLength={120} style={hide ? ({ WebkitTextSecurity: "disc" } as React.CSSProperties) : undefined} autoComplete="street-address" enterKeyHint="search" autoCapitalize="characters" spellCheck={false} />}
-                <p className="tag" id="trust">{need ? <b role="alert">{t.needAddr}</b> : `${t.trust} ${roll ? t.trustOn : t.trustOff}`}</p>
+                <p className="tag" id="trust">{need ? <b role="alert">{t.needAddr}</b> : `${t.trust} ${roll ? t.trustOn : t.trustOff}`.trim()}</p>
                 {/* The pull: one cream bar with the knob set in it. Tap it, or drag it down and the door follows the thumb. A pointer is handled by the knob, so only a key press submits. */}
                 <button type="submit" className="pull" ref={handle} aria-describedby="trust" onPointerDown={knobDown} onPointerMove={knobMove} onPointerUp={knobUp} onPointerCancel={knobCancel} onClick={(e) => { if (e.detail !== 0) e.preventDefault(); }}>
                   <span className="knob" aria-hidden="true" />
                   {roll ? t.pull : t.pullSample}
                 </button>
-                {roll ? <button type="button" className="link sample" onClick={() => { if (!open) pull(0, true); }}>{t.trySample}</button>
-                  : <p className="sample own"><Out href={COUNTY_SEARCH}>{t.offCounty}</Out></p>}
+                {roll ? (
+                  <p className="own">
+                    <button type="button" className="link sample" onClick={() => card("own")}>{t.useOwn}</button>
+                    <button type="button" className="link sample" onClick={() => { if (!open) pull(0, true); }}>{t.trySample}</button>
+                  </p>
+                ) : <button type="button" className="mine-too" onClick={() => card("own")}>{t.useOwn}</button>}
               </form>
               <span className="face rear" aria-hidden="true" />
             </div>
@@ -351,23 +396,27 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
 
           {/* The fallen door is the sill: the January 1 question, then the day ruler. */}
           <div className={mail === "out" ? "sill" : "sill on"} ref={sill} inert={!open}>
-            {found && flagged.length > 0 && lived === null && (
+            {found && flagged.length > 0 && !ans && (
               <div className="ask">
-                <p>{t.ask} ({flagged.map((y) => y.year).join(", ")})</p>
-                <div className="pair">
-                  <button type="button" className="act" onClick={() => answer(true)}>{sample ? t.exYes : t.yes}</button>
-                  {!sample && <button type="button" className="quiet" onClick={() => answer(false)}>{t.no}</button>}
-                </div>
+                <p>{sample ? t.sampleAsk : t.askFirst}</p>
+                <button type="button" className="act" onClick={() => (sample ? answered(ALL_YES) : card("lookup"))}>{sample ? t.exYes : t.answerNow}</button>
               </div>
             )}
-            {lived === false && <p className="sillnote" role="status">{t.noAns}</p>}
+            {ans && !stamped && (
+              <div className="ask">
+                <p role="status">{t.stop[stop ?? (part.length ? "part" : "none")]} <a href={`tel:+1${DISTRICT.phone.replace(/\D/g, "")}`}>{DISTRICT.phone}</a></p>
+                <button type="button" className="act" onClick={() => card(mine ? "own" : "lookup")}>{t.changeAnswers}</button>
+              </div>
+            )}
             {found && flagged.length === 0 && found.status === "grey" && <p className="sillnote">{t.greyWhy}</p>}
             {stamped && (
               <>
-                <Ruler min={today} max={max} day={day} setDay={drag} onGrab={setHeld} marks={flagged.map((y) => ({ year: y.year, day: lastNum(y.year) }))} lang={lang} />
+                <Ruler min={today} max={max} day={day} setDay={drag} onGrab={setHeld} marks={claimed.map((y) => ({ year: y.year, day: lastNum(y.year) }))} lang={lang} />
                 <p className="said" aria-live="polite">
                   {openYears.length ? `${t.open}: ${openYears.join(", ")}.` : t.noneOpen}{shutYears.length > 0 && ` ${t.shut}: ${shutYears.join(", ")}.`}
-                  {day !== today && <> <button type="button" className="link" onClick={() => go(today)}>{t.today}</button></>}
+                  {day !== today ? <> <button type="button" className="link" onClick={() => go(today)}>{t.today}</button></>
+                    : sample ? found && <> <FormLink className="link" account={found.account} years={onForm} secret={false}>{t.seeForm}</FormLink></>
+                    : <> <button type="button" className="link" onClick={() => card(mine ? "own" : "lookup")}>{t.changeAnswers}</button></>}
                 </p>
               </>
             )}
@@ -377,40 +426,24 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
       </main>
 
       <section className="below" id="more">
-        {found && stamped && (
-          <div className="notes">
-            <h2>{t.before}</h2>
-            <p>{t.idAsk}</p>
-            <p>{t.formNote}</p>
-            <p>{t.daterHelp} {t.rule} (<Out href={SOURCES.late.url}>{SOURCES.late.label}</Out>, <Out href={SOURCES.delinquency.url}>{SOURCES.delinquency.label}</Out>). {t.ruleNote}</p>
-            {!shy && <details id="dollars" open>
-              <summary>{t.moreValue}</summary>
-              <p>{sample && t.exValue} {t.value}</p>
-              <ul className="sums">
-                {flagged.map((y) => (
-                  <li key={y.year}><b>{y.year}</b>{" "}
-                    {y.schoolValue != null && y.dollars != null && y.rate != null ? <><span>{money(y.schoolValue)} {t.rate(String(y.rate))}</span> <b>{money(y.dollars)}</b></> : <span>{t.noRate}</span>}
-                  </li>
-                ))}
-              </ul>
-              <p>{t.schoolOnly} {t.refund}</p>
-              <p className="links row">{[SOURCES.late, SOURCES.school, SOURCES.rates, SOURCES.roll].map((s) => <Out key={s.label} href={s.url}>{s.label}</Out>)}</p>
-            </details>}
-          </div>
+        {found && ans && !stop && !asking && (claimed.length > 0 || part.length > 0) && (
+          <After lang={lang} claim={onForm} part={part} rows={claimed} sample={sample} shy={shy}
+            known={{ owner: !mine || !!own.owner, address: !mine || !!own.address, dates: mine && !!own.bought && !!own.moved }} />
         )}
         {open && found?.estate && <p className="notes">{t.estate} <Out href="https://www.dallascad.org/Forms/Exemptions.pdf">dallascad.org</Out></p>}
         {by && <p className="tally">{t.tallyPre} <a href="#how" onClick={openHow}>{t.tallyHomes(num(by["2025"]))}</a> {t.tallyMay}</p>}
         <p>{t.what}</p>
-        {openYear && <p>{t.closes(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.late.url}>{SOURCES.late.label}</Out></p>}
+        {openYear && <p>{t.closes(openYear, longDate(lastNum(openYear), lang))} <Out href={SOURCES.notice.url}>{SOURCES.notice.label}</Out></p>}
         {data && <p className="state" role="status">{t.about} {data.connected ? <>{t.lookup} {built && <><Out href={SOURCES.roll.url}>{t.source(built)}</Out> </>}{t.notConnected}</> : t.noData}</p>}
         <details id="how">
           <summary>{t.howCount}</summary>
           {by && <p>{t.whyA} {t.whyNum(num(by["2025"]))} {t.whyB} {t.whyLeft(num(data!.count.leftOut2025))} {t.countMore(num(by["2026"]), num(by["2024"]))}</p>}
+          {data?.count && <p>{t.countShared(num(data.count.shared2025))}</p>}
           <p>{t.countRule}</p>
           <p>{t.countNote}</p>
           {data?.count && <p>{num(data.count.homes)} {t.countHomes}.</p>}
-          <p>{t.estimateSrc}</p>
-          <p className="links"><Out href={NBC}>nbcdfw.com</Out></p>
+          <p>{t.estimateSrc} {t.already}</p>
+          <p className="links row"><Out href={NBC}>nbcdfw.com</Out><Out href={SOURCES.search.url}>{SOURCES.search.label}</Out><Out href={SOURCES.map.url}>{SOURCES.map.label}</Out></p>
         </details>
         <details id="sources">
           <summary>{t.src}</summary>

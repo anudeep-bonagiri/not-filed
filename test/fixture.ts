@@ -4,10 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import type { Home } from "../lib/rules";
 
-const row = (o: Partial<NonNullable<Home["y"][string]>> = {}) => ({ hs: false, ox: false, o: "DOE JANE", biz: "", m: ["410 FIXTURE ST", "", "", ""], mz: "75137", v: 200000, ...o });
+const row = (o: Partial<NonNullable<Home["y"][string]>> = {}) => ({ hs: false, ox: false, o: "DOE JANE", biz: "", m: ["410 FIXTURE ST", "", "", ""], mz: "75000", v: 200000, ...o });
 const home = (o: Partial<Home>): Home => ({
-  a: "00000000000000001", o: "DOE JANE", biz: "", m: ["410 FIXTURE ST", "", "", ""], mc: "DUNCANVILLE", ms: "TX", mz: "75137",
-  n: "410", h: "", s: "FIXTURE ST", b: "", u: "", c: "DUNCANVILLE", z: "75137", d: "08/03/1988",
+  a: "00000000000000001", o: "DOE JANE", biz: "", m: ["410 FIXTURE ST", "", "", ""], mc: "DUNCANVILLE", ms: "TX", mz: "75000",
+  n: "410", h: "", s: "FIXTURE ST", b: "", u: "", c: "DUNCANVILLE", z: "75000", d: "02/29/1904",
   sp: "A11", v: 200000, isd: "DUNCANVILLE ISD", city: "DUNCANVILLE", y: { "2026": row(), "2025": row(), "2024": row() }, ...o,
 });
 const away = { m: ["PO BOX 1", "", "", ""], mz: "75001" };

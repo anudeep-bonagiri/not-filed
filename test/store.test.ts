@@ -9,8 +9,8 @@ beforeAll(async () => { await writeFixture(); store = await import("../lib/store
 describe("search on the made-up extract", () => {
   it("is ready when both files are there", () => { expect(store.ready()).toBe(true); });
   it("finds a home with the city typed after the street, no comma", () => {
-    const r = store.search("410 fixture st duncanville 75137");
-    expect(r.length).toBe(1); expect(r[0].z).toBe("75137");
+    const r = store.search("410 fixture st duncanville 75000");
+    expect(r.length).toBe(1); expect(r[0].z).toBe("75000");
     expect(card(r[0]).status).toBe("amber");
   });
   it("finds by partial street name", () => { expect(store.search("410 fix").some((h) => h.c.startsWith("DUNCANVILLE"))).toBe(true); });
@@ -21,6 +21,6 @@ describe("search on the made-up extract", () => {
   it("has county totals with no home in them", () => {
     const c = store.countyCount();
     expect(c.byYear["2025"]).toBeGreaterThan(0);
-    expect(Object.keys(c).sort()).toEqual(["anyYear", "built", "byYear", "flagged2026", "homes", "leftOut2025"]);
+    expect(Object.keys(c).sort()).toEqual(["anyYear", "built", "byYear", "flagged2026", "homes", "leftOut2025", "shared2025"]);
   });
 });

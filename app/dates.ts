@@ -14,6 +14,11 @@ export function longDate(day: number, lang: Lang): string {
   return new Intl.DateTimeFormat(loc(lang), { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(day * DAY));
 }
 
+// "Friday, January 29, 2027"
+export function weekdayDate(d: Date, lang: Lang): string {
+  return new Intl.DateTimeFormat(loc(lang), { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
+}
+
 // The way a dater prints it: "FEB 1" over "2027".
 export function typedDate(day: number, lang: Lang): { top: string; year: string; line: string } {
   const d = new Date(day * DAY);

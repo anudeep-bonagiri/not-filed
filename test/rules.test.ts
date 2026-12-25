@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { isPerson, mailedToHome, yearVerdict, card, addrKey, type Home } from "../lib/rules";
-import { lastDayToClaim, daysLeft, schoolValueFloor, dollarFloor } from "../lib/law";
+import { lastDayToClaim, sendBy, isLate, daysLeft, schoolValueFloor, dollarFloor } from "../lib/law";
 import { SAMPLE_HOME } from "../lib/sample";
 
-const row = (o: Partial<NonNullable<Home["y"][string]>> = {}) => ({ hs: false, ox: false, o: "DOE JANE", biz: "", m: ["", "410 TEST ST", "", ""], mz: "75137", v: 200000, ...o });
+const row = (o: Partial<NonNullable<Home["y"][string]>> = {}) => ({ hs: false, ox: false, o: "DOE JANE", biz: "", m: ["", "410 TEST ST", "", ""], mz: "75000", v: 200000, ...o });
 const home = (o: Partial<Home> = {}): Home => ({
-  a: "1", o: "DOE JANE", biz: "", m: ["", "410 TEST ST", "", ""], mc: "DUNCANVILLE", ms: "TEXAS", mz: "75137",
-  n: "410", h: "", s: "TEST ST", b: "", u: "", c: "DUNCANVILLE", z: "75137", d: "08/03/1988",
+  a: "1", o: "DOE JANE", biz: "", m: ["", "410 TEST ST", "", ""], mc: "DUNCANVILLE", ms: "TEXAS", mz: "75000",
+  n: "410", h: "", s: "TEST ST", b: "", u: "", c: "DUNCANVILLE", z: "75000", d: "02/29/1904",
   sp: "A11", v: 200000, isd: "DUNCANVILLE ISD", city: "DUNCANVILLE", y: { "2026": row(), "2025": row(), "2024": row() }, ...o,
 });
 
@@ -19,17 +19,17 @@ describe("owner is a person", () => {
 });
 
 describe("bill mailed to the home", () => {
-  const h = { n: "410", h: "", s: "TEST ST", u: "", z: "75137" };
-  it("matches the same address", () => { expect(mailedToHome(h, ["", "410 TEST ST", "", ""], "75137")).toBe(true); });
-  it("matches spelled-out suffix", () => { expect(mailedToHome(h, ["410 Test Street"], "75137")).toBe(true); expect(addrKey("410 Test Street")).toBe("410 TEST ST"); });
+  const h = { n: "410", h: "", s: "TEST ST", u: "", z: "75000" };
+  it("matches the same address", () => { expect(mailedToHome(h, ["", "410 TEST ST", "", ""], "75000")).toBe(true); });
+  it("matches spelled-out suffix", () => { expect(mailedToHome(h, ["410 Test Street"], "75000")).toBe(true); expect(addrKey("410 Test Street")).toBe("410 TEST ST"); });
   it("fails on another address", () => { expect(mailedToHome(h, ["", "900 FIXTURE ST", "", ""], "75154")).toBe(false); });
   it("fails on same street text in another ZIP", () => { expect(mailedToHome(h, ["410 TEST ST"], "75001")).toBe(false); });
-  it("does not match a longer street number", () => { expect(mailedToHome(h, ["4100 TEST ST"], "75137")).toBe(false); });
+  it("does not match a longer street number", () => { expect(mailedToHome(h, ["4100 TEST ST"], "75000")).toBe(false); });
   it("needs the unit for a condo", () => {
     const c = { ...h, u: "204" };
-    expect(mailedToHome(c, ["410 TEST ST"], "75137")).toBe(false);
-    expect(mailedToHome(c, ["APT 204", "410 TEST ST"], "75137")).toBe(true);
-    expect(mailedToHome(c, ["410 TEST ST UNIT 204"], "75137")).toBe(true);
+    expect(mailedToHome(c, ["410 TEST ST"], "75000")).toBe(false);
+    expect(mailedToHome(c, ["APT 204", "410 TEST ST"], "75000")).toBe(true);
+    expect(mailedToHome(c, ["410 TEST ST UNIT 204"], "75000")).toBe(true);
   });
 });
 
@@ -65,11 +65,19 @@ describe("year verdict", () => {
 });
 
 describe("dates and amounts", () => {
-  it("last day is two years after February 1 of the next year", () => {
-    expect(lastDayToClaim(2024).toISOString().slice(0, 10)).toBe("2027-02-01");
-    expect(lastDayToClaim(2025).toISOString().slice(0, 10)).toBe("2028-02-01");
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  it("uses the appraisal district's last day, January 31", () => {
+    expect([2024, 2025, 2026].map((y) => iso(lastDayToClaim(y)))).toEqual(["2027-01-31", "2028-01-31", "2029-01-31"]);
   });
-  it("counts days left", () => { expect(daysLeft(2024, new Date("2026-12-23T12:00:00Z"))).toBe(40); });
+  it("says to send it by the last weekday: 2024 ends on a Sunday", () => {
+    expect([2024, 2025, 2026].map((y) => iso(sendBy(y)))).toEqual(["2027-01-29", "2028-01-31", "2029-01-31"]);
+    expect(sendBy(2024).getUTCDay()).toBe(5);
+  });
+  it("counts days left", () => { expect(daysLeft(2024, new Date("2026-12-24T12:00:00Z"))).toBe(38); });
+  it("is a late application once April 30 of the tax year has passed", () => {
+    expect(isLate(2026, new Date("2026-04-30T12:00:00Z"))).toBe(false);
+    expect(isLate(2026, new Date("2026-05-01T12:00:00Z"))).toBe(true);
+  });
   it("caps the school amount at the home value", () => {
     expect(schoolValueFloor(2024, 250000)).toBe(100000);
     expect(schoolValueFloor(2026, 90000)).toBe(90000);
@@ -82,7 +90,7 @@ describe("the made-up home on the public page", () => {
     const due = [2024, 2025, 2026].map((y) => dollarFloor(y, SAMPLE_HOME.y[String(y)]!.v, SAMPLE_HOME.isd)!);
     expect(due).toEqual([1106, 1548, 1526]);
     expect(due[0] + due[1] + due[2]).toBe(4180);
-    expect(daysLeft(2024, new Date(Date.UTC(2027, 1, 1)))).toBe(0);
-    expect(daysLeft(2024, new Date(Date.UTC(2027, 1, 2)))).toBe(-1);
+    expect(daysLeft(2024, new Date(Date.UTC(2027, 0, 31)))).toBe(0);
+    expect(daysLeft(2024, new Date(Date.UTC(2027, 1, 1)))).toBe(-1);
   });
 });

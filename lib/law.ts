@@ -7,18 +7,43 @@ export const SOURCES = {
   roll: { label: "DCAD certified data files", url: "https://www.dallascad.org/DataProducts.aspx" },
   rates: { label: "DCAD tax rate sheets, 2024 to 2026", url: "https://www.dallascad.org/TaxRates.aspx" },
   form: { label: "Texas Comptroller Form 50-114", url: "https://comptroller.texas.gov/forms/50-114.pdf" },
+  older: { label: "Tax Code 11.13(c)", url: "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.11.htm#11.13" },
+  map: { label: "Child Poverty Action Lab map", url: "https://dallashomesteads.tools.cpal.org" },
+  partYear: { label: "Tax Code 11.42(f)", url: "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.11.htm#11.42" },
+  taxedBack: { label: "Tax Code 11.43(d) and (i)", url: "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.11.htm#11.43" },
+  // The appraisal district's own pages, read on December 24, 2026.
+  notice: { label: "DCAD homestead filing notice", url: "https://www.dallascad.org/News.aspx?ID=1" },
+  exemptions: { label: "DCAD exemptions page", url: "https://www.dallascad.org/Exemptions.aspx" },
+  contact: { label: "DCAD contact page", url: "https://www.dallascad.org/Contact.aspx" },
+  search: { label: "DCAD property search", url: "https://www.dallascad.org/SearchAddr.aspx" },
 };
+
+// The district's address and phone, from its contact page.
+export const DISTRICT = { name: "Dallas Central Appraisal District", street: "2949 North Stemmons Freeway", city: "Dallas, Texas 75247", phone: "214-631-0910" };
 
 // 31.02(a): taxes are delinquent if not paid before February 1 of the year after the tax year.
 export function delinquencyDate(taxYear: number): Date {
   return new Date(Date.UTC(taxYear + 1, 1, 1));
 }
 
-// 11.431(a): a late homestead application is accepted if filed "not later than two years
-// after the delinquency date for the taxes on the homestead".
-// A tax bill mailed late can push the delinquency date later (31.04), so this is the earliest last day.
+// The appraisal district's notice (SOURCES.notice): "You may file your late homestead exemption application for 2024
+// until January 31, 2027." The district decides, so the page uses its day, and the same day for the later years.
+// The law reads a day later: 11.431(a) accepts a late homestead application filed "not later than two years after the
+// delinquency date", which 31.02(a) puts at February 1 of the year after the tax year.
 export function lastDayToClaim(taxYear: number): Date {
-  return new Date(Date.UTC(taxYear + 3, 1, 1));
+  return new Date(Date.UTC(taxYear + 3, 0, 31));
+}
+
+// The last weekday on or before that day. January 31, 2027 is a Sunday, so 2024 has to be sent by Friday the 29th.
+export function sendBy(taxYear: number): Date {
+  const d = lastDayToClaim(taxYear);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+  return d;
+}
+
+// The normal filing deadline is April 30 of the tax year (11.43(d): "before May 1"). After it, the application is a late one.
+export function isLate(taxYear: number, today: Date): boolean {
+  return today.getTime() >= Date.UTC(taxYear, 4, 1);
 }
 
 export function daysLeft(taxYear: number, today: Date): number {
