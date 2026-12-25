@@ -40,8 +40,10 @@ Changed December 24, 2026, to give the first screen one thing to do. The public 
 
 Changed again December 24, 2026. The flag was a mystery shape on the wall, so it now sits on the side of the box with a letter on it. On a phone it stands on a post from the box's shoulder. The door gives the county count under the headline. The year that closes first stands nearest, and a closed year goes to the back wall with a line through it. After the answer, the back wall shows the school tax still open to claim, and it falls as each year closes. No dollars are drawn with ?hide in the link.
 
+Use my own home, added the same night. The questions are a sheet of the same cream paper in front of the wall, one plain column, ink on cream, with turquoise only around an answer that is missing. The mailbox then opens on the visitor's own years. The claimed year that closes first stands in front, then a part year, then the rest. On the made-up home the turquoise envelope is the way to Use my own home. On your own home it is the filled form.
+
 ## Avoid
-- Any dollar figure on the scene that does not say it is school tax and link to 'Where the dollars come from', where each year's value, rate and source are listed. Never the word 'free'. The district's mailing address stays off the reply envelope: the DCAD page that gives it did not open as text.
+- Any dollar figure on the scene that does not say it is school tax and link to 'Where the dollars come from', where each year's value, rate and source are listed. 'Free to file' is allowed because the district's own notice says so (News.aspx?ID=1).
 - A face, eyes or speech on the mailbox, and any USPS wording, eagle or logo. Also no brick texture, rust, grain or drop shadows: flat brick red, thin mortar lines, flat black.
 - Laying the three envelopes out flat as a list of rows or cards once the door is open. They stay inside the box at their depths; the tap-to-front move is how small ones get read.
 - An owner's name anywhere on the sample, the video or a screenshot. Address and account number only, with the account number linking to the DCAD page.
