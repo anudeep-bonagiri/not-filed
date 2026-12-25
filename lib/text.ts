@@ -69,7 +69,7 @@ export const TEXT = {
     estimateSrc: "The estimate of nearly 57,000 is from the Child Poverty Action Lab, reported by NBC DFW on September 5, 2026.",
     already: "The county has its own search and a form you can print. The Child Poverty Action Lab has a map of unclaimed exemptions by neighborhood.",
     notConnected: "This page reads that extract from a file on this computer.",
-    noData: "The roll names real owners, so this page holds only county totals and one made-up home.",
+    noData: "The roll names real owners, so this page holds only totals and a made-up home.",
     none: "No home found at that address in the 2026 roll. Type the street number and street name.",
     amber: "A homestead exemption may be missing",
     green: "A homestead exemption is on record for 2026",
