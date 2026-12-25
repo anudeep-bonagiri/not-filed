@@ -1,54 +1,73 @@
 # Not Filed
 
-For Dallas County homeowners: see if a homestead exemption is on the county's roll for your home in 2024, 2025 and 2026, the last day each year can still be claimed, and the state form filled in.
+For Dallas County homeowners: see how much school tax you can still claim back for 2024, 2025 and 2026 if your homestead exemption was never filed, the last day for each year, and the state form filled in.
 
 Live: https://anudeepb.tech/hackathon/fintech
 
-![Open the mailbox, answer yes, and the page shows $4,180 in school tax still open to claim and 39 days left](docs/media/claim.gif)
+![Open the mailbox, answer yes, and the page shows $4,180 in school tax still open to claim, with 38 days left](docs/media/claim.gif)
+
+## Use your own home
+
+![Pick a school district, type a value, answer year by year, and the mailbox opens on your own years](docs/media/own.gif)
+
+Press **Use my own home**. Pick your school district, type about what the home is worth, and answer for each year: did you own it and live there on January 1? You get the school tax still open to claim, the day to send it by, and the state's Form 50-114 with your answers filled in.
+
+Nothing you type leaves the page. The form is filled in your browser. The only thing it asks the server for is the state's empty form.
+
+It also asks if this is your main home and if you claim a homestead anywhere else, and stops if the answer means you should not send the form. If you bought after January 1, it says you may get part of that year and sends you to the district.
+
+## The last day
+
+The appraisal district's [homestead notice](https://www.dallascad.org/News.aspx?ID=1) says 2024 can be filed late until January 31, 2027. That is a Sunday, so the page says to send it by Friday, January 29. I use January 31 for the later years too.
+
+The law reads one day later. Tax Code 11.431(a) allows two years after the tax became late, and 31.02(a) puts that at February 1. The district decides, so the page goes by the earlier day. Page 3 of the form says two years after the filing deadline, and that deadline is April 30. Read that way, 2024 would already be closed. The law and the district both count from the day the tax became late.
 
 ![Drag the date forward and the money falls as each year closes](docs/media/closing.gif)
 
-## What the public link does
+## Why there is no address search on the link
 
-The public link holds no homes. The appraisal roll names real owners, so no home record is in this repo, on the site or in a database. The link has two things:
+The appraisal roll names real owners, so no home record is in this repo, on the site or in a database. The link holds county totals (`lib/county.json`) and one made-up home, 100 Sample St, which goes through the same rules, dates and form code. The district has [its own search](https://www.dallascad.org/SearchAddr.aspx).
 
-- County totals from my own run of the rules over the roll. They are in `lib/county.json`.
-- One made-up home, 100 Sample St. It goes through the same rules, dates and form code as a real lookup, so you can see every step, watch the school tax still open to claim fall as each year closes, and download its filled Form 50-114.
-
-There is no address box on the public link, because it could not look anything up. The page links the county's own search instead.
-
-## What runs on a computer with the roll files
+On a computer that has the roll files:
 
 - `npm run load` reads the 2024, 2025 and 2026 certified data files from the Dallas Central Appraisal District and keeps one line per home.
 - `npm run count` applies the rules to every home and writes the county totals.
-- `npm run dev` serves the page with real lookups. Type an address. Each year gets a verdict. A home is flagged only when the owner is a person and the tax bill is mailed to the home. After you answer "I lived here on January 1" it shows the last day to claim each year, the school tax on the value the exemption would have removed, and a filled state Form 50-114.
-- `npm test` runs 34 tests on made-up homes. They need no roll files.
+- `npm run dev` serves the page with real lookups. A home is flagged only when the owner is a person and the tax bill is mailed to the home.
+- `npm test` runs 42 tests on made-up homes. They need no roll files.
 - `npm run spike -- <account number>` prints one account across the three years, the form's field names and the statute sentence.
 
 ## Where the method is
 
-- [lib/rules.ts](lib/rules.ts): `yearVerdict` decides what one year may say.
-- [lib/law.ts](lib/law.ts): `lastDayToClaim` and the school tax rates, each with its source.
-- [lib/form.ts](lib/form.ts): `fillForm` fills the state form.
+- [lib/law.ts](lib/law.ts): the last day, the day to send by, and the school tax rates, each with its source.
+- [lib/claim.ts](lib/claim.ts): what a person's answers mean for each year.
+- [lib/form.ts](lib/form.ts): fills the state form.
+- [lib/rules.ts](lib/rules.ts): `yearVerdict` decides what one year on the roll may say.
 - [scripts/count.ts](scripts/count.ts): the county count.
 - [docs/PROOF.md](docs/PROOF.md): the first recorded run.
 
-## The count
+## The count, and what is wrong with it
 
-Of the homes on the 2026 roll with the same owner in 2025, 56,584 had no homestead exemption in 2025, an owner who is a person and the tax bill mailed to the home. 13,433 homes that changed owner are left out. On the 2026 roll the same rules give 65,850. The Child Poverty Action Lab estimated nearly 57,000 from the 2025 roll, as reported by [NBC DFW](https://www.nbcdfw.com/news/local/thousands-of-dallas-county-homeowners-may-be-missing-a-property-tax-break/4072463/). The totals being close does not show they are the same homes.
+Of the homes on the 2026 roll with the same owner in 2025, 56,584 had no homestead exemption in 2025, an owner who is a person and the tax bill mailed to the home. On the 2026 roll the same rules give 65,850.
+
+The Child Poverty Action Lab estimated nearly 57,000 from the 2025 roll, as reported by [NBC DFW](https://www.nbcdfw.com/news/local/thousands-of-dallas-county-homeowners-may-be-missing-a-property-tax-break/4072463/). They also have [a map](https://dallashomesteads.tools.cpal.org). The totals being close does not show they are the same homes.
+
+It may count too many. The roll cannot show who lives in a home. 7,295 of the 56,584 share an owner name with a home that already has a homestead: some are second homes, some are just common names.
+
+It may miss some. Homes owned by a trust, an estate or a company are left out, though some trusts and heirs do qualify. So are 13,433 homes that changed owner. The roll is one snapshot a year, so it cannot tell a home that never had the exemption from one that lost it.
 
 ## Limits
 
 - This is a student project for learning. It is not the appraisal district and not tax advice.
 - The dollar figure is school tax only. City, county and other taxes are not counted. If a late claim is approved, the collector takes the tax off the bill, or refunds it if the bill was paid (Tax Code 11.431(b)).
-- The roll cannot show who lives in a home, so the page asks and says "may be missing".
+- It handles the general homestead exemption. People 65 or older or disabled can get more, and the page tells them to tick that box too.
+- The form still needs your ID number, birth date, a few yes or no answers and your signature. The page lists what is left.
 - The Spanish page text has not been checked by a fluent speaker. The filled form is the English one.
 
 ## Data and law
 
 - Roll files: https://www.dallascad.org/DataProducts.aspx. Unzip each year into `data/raw/<year>/x/`.
 - School tax rates: the 2024, 2025 and 2026 rate sheets at https://www.dallascad.org/TaxRates.aspx.
-- Late claims: Tax Code 11.431(a). Delinquency date: Tax Code 31.02(a). School amount: Tax Code 11.13(b).
+- Late claims: Tax Code 11.431. Delinquency date: 31.02(a). School amount: 11.13(b). Bought after January 1: 11.42(f) and 11.43(d). Taxed back: 11.43(i).
 - Form: https://comptroller.texas.gov/forms/50-114.pdf, saved to `data/forms/`.
 
 AI helped write this code. No AI model runs when you use the page.

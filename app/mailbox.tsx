@@ -351,7 +351,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
                     const s = isFront ? 1 : gone ? 0.3 : live ? Math.max(0.82 * near, BACK[place]) : BACK[place];
                     const z = isFront ? 50 : Math.round(s * 40);
                     return (
-                      <li key={y.year} className={"env" + (gone ? " gone" : "") + (isFront ? " front" : "") + (live ? " mine" : "")} style={{ "--s": s, "--dx": isFront ? 0 : gone ? SHUT_SIDE[i] : SIDE[place], "--i": place, zIndex: z } as React.CSSProperties}>
+                      <li key={y.year} className={"env" + (gone ? " gone" : "") + (isFront ? " front" : "") + (live ? " mine" : "")} style={{ "--s": s, "--dx": isFront ? 0 : gone ? SHUT_SIDE[i] : SIDE[place] * (shutYears.length ? -1 : 1), "--i": place, zIndex: z } as React.CSSProperties}>
                         <button type="button" aria-pressed={isFront} aria-label={`${y.year}. ${says}${live && stamped ? `. ${t.lastDay}: ${longDate(lastNum(y.year), lang)}. ${n < 0 ? t.closed : `${n} ${t.days}`}` : ""}`} onClick={() => setFront(isFront ? null : y.year)}>
                           <span className="yr">{y.year}</span>
                           <Box kind={y.verdict === "on_record" ? "marked" : live ? "missing" : "blank"} />
