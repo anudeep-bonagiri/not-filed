@@ -447,7 +447,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
         </details>
         <details id="sources">
           <summary>{t.src}</summary>
-          <ul className="links">{Object.values(SOURCES).map((s) => <li key={s.url}><Out href={s.url}>{s.label}</Out></li>)}</ul>
+          <ul className="links row">{Object.values(SOURCES).map((s) => <li key={s.url}><Out href={s.url}>{s.label}</Out></li>)}</ul>
         </details>
         <p className="sndrow">{sndBtn}</p>
       </section>
