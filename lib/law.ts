@@ -8,6 +8,7 @@ export const SOURCES = {
   rates: { label: "DCAD tax rate sheets, 2024 to 2026", url: "https://www.dallascad.org/TaxRates.aspx" },
   form: { label: "Texas Comptroller Form 50-114", url: "https://comptroller.texas.gov/forms/50-114.pdf" },
   older: { label: "Tax Code 11.13(c)", url: "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.11.htm#11.13" },
+  local: { label: "Tax Code 11.13(n)", url: "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.11.htm#11.13" },
   map: { label: "Child Poverty Action Lab map", url: "https://dallashomesteads.tools.cpal.org" },
   partYear: { label: "Tax Code 11.42(f)", url: "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.11.htm#11.42" },
   taxedBack: { label: "Tax Code 11.43(d) and (i)", url: "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.11.htm#11.43" },

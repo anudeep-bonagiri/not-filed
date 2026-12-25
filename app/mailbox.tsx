@@ -2,7 +2,7 @@
 // One scene: the brick mailbox column at the curb. Pull the door, the box opens, one envelope per tax year. The year that closes first stands nearest, and each one comes closer as its last day does.
 import { useEffect, useRef, useState } from "react";
 import { TEXT } from "@/lib/text";
-import { DISTRICT, SOURCES, daysLeft, dollarFloor, schoolRate, schoolValueFloor, sendBy } from "@/lib/law";
+import { DISTRICT, SCHOOL_SHARE, SOURCES, daysLeft, dollarFloor, schoolRate, schoolValueFloor, sendBy } from "@/lib/law";
 import { claimYears, partYears, stopReason, type Answers } from "@/lib/claim";
 import { After } from "./after";
 import { Ask, NO_OWN, type Own } from "./ask";
@@ -430,7 +430,7 @@ export function Mailbox({ hasRoll, missing }: { hasRoll: boolean; missing: numbe
 
       <section className="below" id="more">
         {found && ans && !stop && !asking && (claimed.length > 0 || part.length > 0) && (
-          <After lang={lang} claim={onForm} part={part} rows={claimed} sample={sample} shy={shy}
+          <After lang={lang} claim={onForm} part={part} rows={claimed} sample={sample} shy={shy} share={found && SCHOOL_SHARE[found.isd]}
             known={{ owner: !mine || !!own.owner, address: !mine || !!own.address, dates: mine && !!own.bought && !!own.moved }} />
         )}
         {open && found?.estate && <p className="notes">{t.estate} <Out href="https://www.dallascad.org/Forms/Exemptions.pdf">dallascad.org</Out></p>}

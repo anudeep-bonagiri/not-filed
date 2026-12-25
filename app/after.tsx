@@ -9,8 +9,8 @@ export type Row = { year: number; schoolValue: number | null; rate: number | nul
 const Out = ({ s, children }: { s: { label: string; url: string }; children?: React.ReactNode }) => <a href={s.url} target="_blank" rel="noopener noreferrer">{children ?? s.label}</a>;
 const money = (n: number) => "$" + n.toLocaleString("en-US");
 
-export function After({ lang, claim, part, rows, known, sample, shy }: {
-  lang: Lang; claim: number[]; part: number[]; rows: Row[]; known: { owner: boolean; address: boolean; dates: boolean }; sample: boolean; shy: boolean;
+export function After({ lang, claim, part, rows, known, sample, shy, share }: {
+  lang: Lang; claim: number[]; part: number[]; rows: Row[]; known: { owner: boolean; address: boolean; dates: boolean }; sample: boolean; shy: boolean; share?: number;
 }) {
   const t = TEXT[lang].after;
   const day = (d: Date) => longDate(d.getTime() / DAY, lang);
@@ -52,8 +52,9 @@ export function After({ lang, claim, part, rows, known, sample, shy }: {
               </li>
             ))}
           </ul>
+          {share && <p>{t.share10(String(share * 100))}</p>}
           <p>{t.schoolOnly} {t.refund}</p>
-          <p className="links row">{[SOURCES.late, SOURCES.school, SOURCES.rates].map((s) => <Out key={s.label} s={s} />)}</p>
+          <p className="links row">{[SOURCES.late, SOURCES.school, SOURCES.rates, ...(share ? [SOURCES.local] : [])].map((s) => <Out key={s.label} s={s} />)}</p>
         </details>
       )}
       {claim.length > 0 && (
